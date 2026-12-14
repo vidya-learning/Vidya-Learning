@@ -6,6 +6,8 @@ import type {
   AdminMeResponse,
   AdminRefreshResponse,
   AdminSignupInput,
+  CreateStudentInput, CreateTeacherInput, CreatedAccountResponse,
+  UpdateStaffProfileInput, UpdateStaffProfileResponse,
 } from '../types/auth';
 import type {
   AttendanceClassItem,
@@ -269,6 +271,21 @@ export const adminAuthApi = {
     } catch {
       // best effort
     }
+  },
+};
+
+export const staffApi = {
+  createStudent: async (input: CreateStudentInput): Promise<CreatedAccountResponse> => {
+    const res = await api.post<CreatedAccountResponse>('/api/v1/admin/students', input);
+    return res.data;
+  },
+  createTeacher: async (input: CreateTeacherInput): Promise<CreatedAccountResponse> => {
+    const res = await api.post<CreatedAccountResponse>('/api/v1/admin/teachers', input);
+    return res.data;
+  },
+  updateProfile: async (input: UpdateStaffProfileInput): Promise<UpdateStaffProfileResponse> => {
+    const res = await api.patch<UpdateStaffProfileResponse>('/api/v1/admin/profile', input);
+    return res.data;
   },
 };
 

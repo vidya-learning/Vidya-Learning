@@ -5,6 +5,7 @@ import {
   ADMIN_TOKEN_KEY,
   ADMIN_USER_KEY,
   adminAuthApi,
+  staffApi,
   getApiErrorMessage,
   setApiAccessToken,
 } from '../../api/apiClient';
@@ -14,6 +15,7 @@ import type {
   AdminRefreshResponse,
   AdminSignupInput,
   AdminUser,
+  UpdateStaffProfileInput, UpdateStaffProfileResponse,
 } from '../../types/auth';
 
 export interface AdminAuthState {
@@ -40,6 +42,23 @@ const persistSession = async (res: AdminAuthResponse) => {
   await AsyncStorage.setItem(ADMIN_USER_KEY, JSON.stringify(res.user));
   setApiAccessToken(res.accessToken);
 };
+
+export const updateAdminProfileThunk = createAsyncThunk<
+  UpdateStaffProfileResponse, UpdateStaffProfileInput, { rejectValue: string }
+>('adminAuth/updateProfile', async (input, { rejectWithValue }) => {
+  try {
+    const result = await staffApi.updateProfile(input);
+    if (result.requiresLogin) {
+      setApiAccessToken(null);
+      await AsyncStorage.multiRemove([ADMIN_TOKEN_KEY, ADMIN_REFRESH_TOKEN_KEY, ADMIN_USER_KEY]);
+    } else {
+      await AsyncStorage.setItem(ADMIN_USER_KEY, JSON.stringify(result.user));
+    }
+    return result;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Could not save your profile.'));
+  }
+});
 
 export const loginAdminThunk = createAsyncThunk<
   AdminAuthResponse,
@@ -143,6 +162,16 @@ const adminAuthSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    builder.addCase(updateAdminProfileThunk.fulfilled, (state, action) => {
+      if (action.payload.requiresLogin) {
+        state.user = null;
+        state.token = null;
+        state.refreshToken = null;
+        state.isAuthenticated = false;
+      } else {
+        state.user = action.payload.user;
+      }
+    });
     builder.addCase(loginAdminThunk.pending, (state) => {
       state.error = null;
     });

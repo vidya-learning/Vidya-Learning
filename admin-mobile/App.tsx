@@ -28,6 +28,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { Provider } from 'react-redux';
 import { store } from './src/backend/store';
 import { AdminAuthProvider } from './src/backend/hooks/useAdminAuth';
+import { SuperAdminAuthProvider } from './src/backend/hooks/useSuperAdminAuth';
 import { RootNavigator } from './src/frontend/navigation/RootNavigator';
 import Colors from './src/frontend/constants/colors';
 
@@ -74,13 +75,15 @@ export default function App() {
       <StatusBar style="dark" />
       <Provider store={store}>
         <AdminAuthProvider>
-          {showPhoneFrame ? (
-            <View style={styles.backdrop}>
-              <View style={styles.frame}>{navigator}</View>
-            </View>
-          ) : (
-            navigator
-          )}
+          <SuperAdminAuthProvider>
+            {showPhoneFrame ? (
+              <View style={styles.backdrop}>
+                <View style={styles.frame}>{navigator}</View>
+              </View>
+            ) : (
+              navigator
+            )}
+          </SuperAdminAuthProvider>
         </AdminAuthProvider>
       </Provider>
     </SafeAreaProvider>

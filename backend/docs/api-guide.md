@@ -25,6 +25,25 @@ Admins / Principals use a separate route group under `/api/v1/admin/auth`:
 
 Student routes reject admin tokens with `403`, and admin routes reject student tokens with `403`.
 
+## Super Admin Authentication Flow
+
+The platform super administrator is a single, hard-coded operator (env-overridable)
+that sits **above** organisations and never takes part in school activity.
+
+1. **Login**: `POST /api/v1/super-admin/auth/login` with the super-admin email and
+   password. Returns `{ accessToken, tokenType, expiresIn, user }`. The token is
+   long-lived (`SUPER_ADMIN_TOKEN_TTL`, default `12h`) and there is no refresh token;
+   sign in again when it expires.
+2. **Session**: `GET /api/v1/super-admin/auth/me` returns the operator identity and
+   capabilities (`organisations:create`, `app:settings`, `security:events`, …).
+   School admin, teacher and student tokens receive `403`.
+
+Defaults (override with `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` before deploying):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Super Admin | `superadmin@vidya.app` | `SuperAdmin@123` |
+
 ### Demo accounts
 
 After `npm run db:seed`:

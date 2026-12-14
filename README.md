@@ -87,6 +87,7 @@ Checks: `npm run typecheck`, `npm run lint`.
 | Student (not onboarded) | `meera.iyer@vidya.test` | `StudentDemo1!` | Exercises onboarding flow |
 | Principal (admin) | `principal@vidya.test` | `PrincipalDemo1!` | Linked to ZPHS Gajuwaka, can use `admin-mobile` |
 | Teacher (faculty) | `teacher@vidya.test` | `TeacherDemo1!` | Seeded for the upcoming faculty surface |
+| Super Admin (platform) | `superadmin@vidya.app` | `SuperAdmin@123` | Hard-coded operator; override via `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` |
 
 The seed is idempotent: re-run `npm run db:seed` any time to refresh demo data.
 
@@ -94,6 +95,7 @@ The seed is idempotent: re-run `npm run db:seed` any time to refresh demo data.
 
 - **Student auth** — `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
 - **Admin auth** — `POST /admin/auth/signup`, `POST /admin/auth/login`, `POST /admin/auth/refresh`, `POST /admin/auth/logout`, `GET /admin/auth/me`
+- **Super admin auth** — `POST /super-admin/auth/login`, `GET /super-admin/auth/me` (single hard-coded platform operator)
 - **Students** — profile, onboarding, avatar, settings, reading progress, bookmarks
 - **Schools / curriculum** — school directory, classes → subjects → chapters → sections
 - **Learning** — sessions, doubts, tasks, glossary, gamification

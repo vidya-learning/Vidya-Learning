@@ -39,13 +39,20 @@ export const refreshTokenTtlMs = (config?: ConfigService): number => {
   return effective * 24 * 60 * 60 * 1000;
 };
 
-export const signAccessToken = (
+/** Sign an access token with an explicit lifetime (used by the long-lived super-admin session). */
+export const signAccessTokenWithTtl = (
   payload: JwtPayload,
+  ttl: string | number,
   config?: ConfigService
 ): string =>
   jwt.sign(payload, resolveSecret(config), {
-    expiresIn: accessTokenTtl(config) as jwt.SignOptions["expiresIn"],
+    expiresIn: ttl as jwt.SignOptions["expiresIn"],
   });
+
+export const signAccessToken = (
+  payload: JwtPayload,
+  config?: ConfigService
+): string => signAccessTokenWithTtl(payload, accessTokenTtl(config), config);
 
 export const verifyAccessToken = (
   token: string,

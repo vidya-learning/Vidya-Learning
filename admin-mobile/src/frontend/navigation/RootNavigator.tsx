@@ -3,14 +3,16 @@ import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
+import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
 import Colors from '../constants/colors';
 
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
 import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
-import { TeacherLoginScreen } from '../screens/TeacherLoginScreen';
-import { TeacherSignupScreen } from '../screens/TeacherSignupScreen';
-import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
+import { AddAccountScreen } from '../screens/AddAccountScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
+import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
+import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
 import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -22,8 +24,10 @@ const LoadingScreen: React.FC = () => (
 );
 
 export const RootNavigator: React.FC = () => {
-  const { isAuthenticated, loading, user } = useAdminAuth();
-  const isTeacher = user?.role === 'TEACHER';
+  const admin = useAdminAuth();
+  const superAdmin = useSuperAdminAuth();
+  const loading = admin.loading || superAdmin.loading;
+  const isTeacher = admin.user?.role === 'TEACHER';
 
   return (
     <Stack.Navigator
@@ -35,21 +39,24 @@ export const RootNavigator: React.FC = () => {
     >
       {loading ? (
         <Stack.Screen name="Loading" component={LoadingScreen} options={{ animation: 'none' }} />
-      ) : !isAuthenticated ? (
+      ) : superAdmin.isAuthenticated ? (
+        <Stack.Screen
+          name="SuperAdminHome"
+          component={SuperAdminHomeScreen}
+          options={{ animation: 'fade' }}
+        />
+      ) : !admin.isAuthenticated ? (
         <Stack.Group>
           <Stack.Screen name="Login" component={AdminLoginScreen} options={{ animation: 'none' }} />
           <Stack.Screen name="Signup" component={AdminSignupScreen} />
-          <Stack.Screen name="TeacherLogin" component={TeacherLoginScreen} options={{ animation: 'none' }} />
-          <Stack.Screen name="TeacherSignup" component={TeacherSignupScreen} />
-        </Stack.Group>
-      ) : isTeacher ? (
-        <Stack.Group>
-          <Stack.Screen name="TeacherHome" component={TeacherHomeScreen} options={{ animation: 'fade' }} />
-          <Stack.Screen name="Attendance" component={AttendanceUploadScreen} />
+          <Stack.Screen name="SuperAdminLogin" component={SuperAdminLoginScreen} />
         </Stack.Group>
       ) : (
         <Stack.Group>
           <Stack.Screen name="Home" component={AdminHomeScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen name="AddAccount" component={AddAccountScreen} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+          {isTeacher ? <Stack.Screen name="Attendance" component={AttendanceUploadScreen} /> : null}
         </Stack.Group>
       )}
     </Stack.Navigator>

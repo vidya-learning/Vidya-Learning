@@ -59,6 +59,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     >
       <MaterialIcons name={icon} size={20} color={error ? '#DC2626' : Colors.textSecondary} />
       <TextInput
+        accessibilityLabel={label}
         ref={inputRef}
         className="flex-1 ml-2.5 font-manrope-medium text-sm text-textPrimary"
         placeholder={placeholder}

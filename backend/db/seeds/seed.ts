@@ -303,6 +303,14 @@ async function seedDemoStaff(db: PoolClient) {
     [newId(), "teacher@vidya.test", "Teacher", teacherHash, iso(new Date())]
   );
   const teacher = teacherRows[0]!;
+  await db.query(`UPDATE "User" SET "createdByUserId"=$2 WHERE "id"=$1`, [teacher.id, principal.id]);
+  await db.query(
+    `INSERT INTO "AdminProfile" ("id","userId","schoolId","designation","updatedAt")
+     VALUES ($1,$2,$3,'Teacher',(NOW() AT TIME ZONE 'UTC'))
+     ON CONFLICT ("userId") DO UPDATE SET "schoolId"=EXCLUDED."schoolId",
+       "designation"=EXCLUDED."designation", "updatedAt"=EXCLUDED."updatedAt"`,
+    [newId(), teacher.id, DEMO_SCHOOL_ID]
+  );
 
   console.log("Seeded demo staff accounts:");
   console.log(`  ${principal.email.padEnd(28)}  Principal  (admin)`);

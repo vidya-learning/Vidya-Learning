@@ -4,9 +4,11 @@ import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { store } from '../src/backend/store';
 import {
   checkAdminSessionThunk, forceAdminLogout, loginAdminThunk, logoutAdminThunk, signupAdminThunk,
+  updateAdminProfileThunk,
 } from '../src/backend/store/slices/adminAuthSlice';
 import {
   api, adminAuthApi, ADMIN_TOKEN_KEY, ADMIN_REFRESH_TOKEN_KEY, ADMIN_USER_KEY, setApiAccessToken,
+  staffApi,
 } from '../src/backend/api/apiClient';
 
 const storage = vi.hoisted(() => new Map<string, string>());
@@ -109,6 +111,25 @@ describe('admin session integration', () => {
     expect(store.getState().adminAuth.isAuthenticated).toBe(true);
     expect(storage.get(ADMIN_TOKEN_KEY)).toBe(tokens.accessToken);
     await store.dispatch(logoutAdminThunk()).unwrap();
+    expect(store.getState().adminAuth.isAuthenticated).toBe(false);
+    expect(storage.size).toBe(0);
+  });
+
+  it('saving profile updates Redux and the persisted user without replacing the session', async () => {
+    await store.dispatch(loginAdminThunk({ email: user.email, password: 'TestPassword1!' })).unwrap();
+    const updated = { ...store.getState().adminAuth.user!, name: 'Updated Principal', phone: '9876543210' };
+    vi.spyOn(staffApi, 'updateProfile').mockResolvedValue({ user: updated, requiresLogin: false });
+    await store.dispatch(updateAdminProfileThunk({ name: updated.name, email: updated.email, phone: updated.phone, designation: 'Principal' })).unwrap();
+    expect(store.getState().adminAuth.user?.name).toBe(updated.name);
+    expect(JSON.parse(storage.get(ADMIN_USER_KEY)!)).toMatchObject({ name: updated.name });
+    expect(storage.get(ADMIN_TOKEN_KEY)).toBe(tokens.accessToken);
+  });
+
+  it('password changes clear both persisted tokens and the Redux session', async () => {
+    await store.dispatch(loginAdminThunk({ email: user.email, password: 'TestPassword1!' })).unwrap();
+    vi.spyOn(staffApi, 'updateProfile').mockResolvedValue({ user: store.getState().adminAuth.user!, requiresLogin: true });
+    await store.dispatch(updateAdminProfileThunk({ name: user.name, email: user.email, phone: '', designation: 'Principal',
+      currentPassword: 'TestPassword1!', newPassword: 'ChangedPassword1!' })).unwrap();
     expect(store.getState().adminAuth.isAuthenticated).toBe(false);
     expect(storage.size).toBe(0);
   });

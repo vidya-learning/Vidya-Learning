@@ -66,10 +66,17 @@ describe("admin authentication", () => {
     expect(result.user).not.toHaveProperty("passwordHash");
   });
 
-  it.each(["STUDENT", "TEACHER"])("rejects %s on admin login", async (role) => {
-    db.queryOne.mockResolvedValue({ ...user, role });
+  it("rejects STUDENT on admin login", async () => {
+    db.queryOne.mockResolvedValue({ ...user, role: "STUDENT" });
     await expect(service.login(input)).rejects.toMatchObject({ status: 401 });
     expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it("allows TEACHER on admin login", async () => {
+    db.queryOne.mockResolvedValue({ ...user, role: "TEACHER" });
+    const result = await service.login(input);
+    expect(verifyAccessToken(result.accessToken, config).role).toBe("TEACHER");
+    expect(result.user.role).toBe("TEACHER");
   });
 
   it("rejects incorrect passwords", async () => {
@@ -82,14 +89,20 @@ describe("admin authentication", () => {
     await expect(service.login(input)).rejects.toMatchObject({ status: 403 });
   });
 
-  it("rotates a refresh token once and rejects reuse", async () => {
-    db.queryOne.mockResolvedValueOnce({ userId: user.id }).mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+  it.each(["ADMIN", "TEACHER"])("rotates a %s refresh token once and rejects reuse", async (role) => {
+    db.queryOne.mockResolvedValueOnce({ userId: user.id }).mockResolvedValueOnce({ ...user, role }).mockResolvedValueOnce(null);
     const result = await service.refresh("old-token");
     expect(result.refreshToken).not.toBe("old-token");
     expect(db.queryOne.mock.calls[0][0]).toContain('"revokedAt" IS NULL');
     expect(db.queryOne.mock.calls[0][1]).toEqual([hashRefreshToken("old-token")]);
     expect(verifyAccessToken(result.accessToken, config).sub).toBe(user.id);
+    expect(verifyAccessToken(result.accessToken, config).role).toBe(role);
     await expect(service.refresh("old-token")).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("restores teacher identity and linked school through me", async () => {
+    db.queryOne.mockResolvedValue({ ...user, role: "TEACHER" });
+    await expect(service.me(user.id)).resolves.toMatchObject({ user: { role: "TEACHER", school: { id: "school-1" } } });
   });
 
   it("revokes the hashed refresh token on logout", async () => {

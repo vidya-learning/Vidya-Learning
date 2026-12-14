@@ -7,6 +7,7 @@ import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { hashRefreshToken } from "../auth/auth.service";
 import { refreshTokenTtlMs, signAccessToken } from "../auth/jwt";
 import type { UserRole } from "../auth/roles";
+import { isStaffRole } from "./staff-role.guard";
 import type {
   AdminLoginBody,
   AdminSignupBody,
@@ -39,7 +40,7 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
 const USER_COLUMNS = `"id", "email", "name", "role", "passwordHash", "emailVerifiedAt"`;
 
 const ADMIN_USER_SELECT = `
-  SELECT u."id", u."email", u."name", u."role",
+  SELECT u."id", u."email", u."name", u."role", u."emailVerifiedAt",
          p."designation", p."phone", p."avatarUrl",
          s."id" AS "schoolId", s."name" AS "schoolName",
          s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address"
@@ -217,10 +218,7 @@ export class AdminAuthService {
       [email]
     );
 
-    const isAdminRole =
-      user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
-    const isTeacherRole = user?.role === "TEACHER";
-    if (!user || (!isAdminRole && !isTeacherRole)) {
+    if (!user || !isStaffRole(user.role)) {
       this.fail("Invalid email or password", 401);
     }
 
@@ -262,11 +260,7 @@ export class AdminAuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    const isStaffRole =
-      user?.role === "ADMIN" ||
-      user?.role === "SUPER_ADMIN" ||
-      user?.role === "TEACHER";
-    if (!user || !isStaffRole) {
+    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt) {
       this.fail("Invalid or expired refresh token", 401);
     }
 
@@ -289,12 +283,7 @@ export class AdminAuthService {
 
   async me(userId: string) {
     const user = await this.findAdminUserById(userId);
-    if (
-      !user ||
-      (user.role !== "ADMIN" &&
-        user.role !== "SUPER_ADMIN" &&
-        user.role !== "TEACHER")
-    ) {
+    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt) {
       this.fail("Unauthorized", 401);
     }
     return { user: this.toUserDto(user) };

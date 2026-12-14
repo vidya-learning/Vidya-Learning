@@ -9,6 +9,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '../constants/colors';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -16,14 +18,15 @@ const QUICK_ACTIONS: {
   icon: IconName;
   label: string;
   caption: string;
+  role?: 'STUDENT' | 'TEACHER';
 }[] = [
-  { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts' },
-  { icon: 'groups', label: 'Add Faculty', caption: 'Onboard teaching staff' },
+  { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
+  { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
   { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks' },
   { icon: 'campaign', label: 'Announcements', caption: 'Notify the school' },
 ];
 
-export const AdminHomeScreen: React.FC = () => {
+export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList, 'Home'>> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAdminAuth();
 
@@ -49,7 +52,7 @@ export const AdminHomeScreen: React.FC = () => {
         <View className="flex-row items-center justify-between mb-5">
           <View className="flex-1 pr-3">
             <Text className="font-manrope-extrabold text-[10px] text-primary tracking-widest uppercase">
-              Admin Dashboard
+              {user?.role === 'TEACHER' ? 'Teacher Dashboard' : 'Admin Dashboard'}
             </Text>
             <Text className="font-manrope-extrabold text-2xl text-textPrimary mt-1">
               {user?.name ? `Hello, ${user.name.split(' ')[0]}` : 'Welcome'}
@@ -120,14 +123,35 @@ export const AdminHomeScreen: React.FC = () => {
         {/* Quick actions */}
         <View className="flex-row items-center justify-between mb-3">
           <Text className="font-manrope-bold text-base text-textPrimary">Quick Actions</Text>
-          <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest">
-            Coming next
-          </Text>
         </View>
+        {user?.role === 'TEACHER' ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Attendance')}
+            activeOpacity={0.85}
+            className="rounded-2xl border border-primary/30 bg-palePeach px-4 py-4 mb-3 flex-row items-center justify-between"
+          >
+            <View className="flex-row items-center flex-1 pr-3" style={{ gap: 12 }}>
+              <View className="w-10 h-10 rounded-xl bg-white items-center justify-center">
+                <MaterialIcons name="fact-check" size={20} color={Colors.primary} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-manrope-bold text-sm text-textPrimary">Mark Attendance</Text>
+                <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+                  Upload morning & afternoon class attendance
+                </Text>
+              </View>
+            </View>
+            <MaterialIcons name="chevron-right" size={20} color={Colors.primary} />
+          </TouchableOpacity>
+        ) : null}
         <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
-          {QUICK_ACTIONS.map((action) => (
-            <View
+          {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && action.role === 'TEACHER')).map((action) => (
+            <TouchableOpacity
               key={action.label}
+              accessibilityRole="button"
+              disabled={!action.role || !school}
+              onPress={() => action.role && navigation.navigate('AddAccount', { role: action.role })}
               className="rounded-2xl border border-border bg-white px-4 py-4"
               style={{ width: '48%', flexGrow: 1 }}
             >
@@ -136,9 +160,9 @@ export const AdminHomeScreen: React.FC = () => {
               </View>
               <Text className="font-manrope-bold text-sm text-textPrimary">{action.label}</Text>
               <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5 leading-4">
-                {action.caption}
+                {action.role ? action.caption : 'Coming soon'}
               </Text>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -149,9 +173,14 @@ export const AdminHomeScreen: React.FC = () => {
           </Text>
           <Text className="font-manrope-bold text-sm text-textPrimary">{user?.email}</Text>
           <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
-            {user?.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Admin / Principal'}
+            {user?.role === 'TEACHER' ? 'Teacher' : user?.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Admin / Principal'}
           </Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')}
+            className="mt-3 h-10 rounded-xl bg-primary items-center justify-center">
+            <Text className="font-manrope-bold text-xs text-white">Edit Profile</Text>
+          </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={() => void logout()}
             activeOpacity={0.8}
             className="mt-3 h-10 rounded-xl border border-borderSecondary bg-white items-center justify-center flex-row"

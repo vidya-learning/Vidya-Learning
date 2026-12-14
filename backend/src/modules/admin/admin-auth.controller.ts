@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ApiZodBody } from "../../common/zod-openapi";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthedRequest } from "../auth/jwt.guard";
-import { StaffRoleGuard } from "../auth/staff-role.guard";
+import { StaffRoleGuard } from "./staff-role.guard";
 import { AdminAuthService } from "./admin-auth.service";
 import {
   adminLoginBodySchema,
@@ -54,7 +54,7 @@ export class AdminAuthController {
   @ApiOperation({
     summary: "Admin login (email/password)",
     description:
-      "Only `ADMIN` and `SUPER_ADMIN` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
+      "`ADMIN`, `SUPER_ADMIN` and `TEACHER` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
   })
   @ApiZodBody(adminLoginBodySchema)
   login(

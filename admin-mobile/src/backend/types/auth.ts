@@ -49,3 +49,33 @@ export interface AdminRefreshResponse {
   accessToken: string;
   refreshToken: string;
 }
+
+export interface CreateAccountInput {
+  name: string;
+  email: string;
+  password: string;
+}
+export interface CreateStudentInput extends CreateAccountInput {
+  grade: number;
+  section: string;
+  medium: 'ENGLISH' | 'TELUGU' | 'URDU';
+  parentPhone?: string;
+}
+export interface CreateTeacherInput extends CreateAccountInput {
+  designation: string;
+  phone?: string;
+}
+export interface CreatedAccountResponse {
+  user: { id: string; name: string; email: string; role: 'STUDENT' | 'TEACHER'; schoolId: string };
+}
+export interface UpdateStaffProfileInput {
+  name: string;
+  email: string;
+  phone: string;
+  designation: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+export interface UpdateStaffProfileResponse extends AdminMeResponse {
+  requiresLogin: boolean;
+}
