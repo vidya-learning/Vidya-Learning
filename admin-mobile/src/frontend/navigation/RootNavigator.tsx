@@ -3,6 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
+import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
 import Colors from '../constants/colors';
 
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
@@ -10,6 +11,8 @@ import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
+import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
+import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -20,7 +23,9 @@ const LoadingScreen: React.FC = () => (
 );
 
 export const RootNavigator: React.FC = () => {
-  const { isAuthenticated, loading } = useAdminAuth();
+  const admin = useAdminAuth();
+  const superAdmin = useSuperAdminAuth();
+  const loading = admin.loading || superAdmin.loading;
 
   return (
     <Stack.Navigator
@@ -32,10 +37,17 @@ export const RootNavigator: React.FC = () => {
     >
       {loading ? (
         <Stack.Screen name="Loading" component={LoadingScreen} options={{ animation: 'none' }} />
-      ) : !isAuthenticated ? (
+      ) : superAdmin.isAuthenticated ? (
+        <Stack.Screen
+          name="SuperAdminHome"
+          component={SuperAdminHomeScreen}
+          options={{ animation: 'fade' }}
+        />
+      ) : !admin.isAuthenticated ? (
         <Stack.Group>
           <Stack.Screen name="Login" component={AdminLoginScreen} options={{ animation: 'none' }} />
           <Stack.Screen name="Signup" component={AdminSignupScreen} />
+          <Stack.Screen name="SuperAdminLogin" component={SuperAdminLoginScreen} />
         </Stack.Group>
       ) : (
         <Stack.Group>

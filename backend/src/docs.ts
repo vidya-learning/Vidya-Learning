@@ -13,7 +13,7 @@ export function setupApiDocs(app: NestFastifyApplication): void {
       "Vidya API (`/api/v1`). Student + Admin surfaces. Students log in with provisioned " +
         "credentials (no self-registration); admins/principals self-register an organisation. " +
         "JWT access + rotating refresh tokens. Modules: student auth, admin auth (organisation " +
-        "signup), students (onboarding, profile, avatar, settings, reading progress, " +
+        "signup), super-admin auth (single platform operator), students (onboarding, profile, avatar, settings, reading progress, " +
         "bookmarks), schools directory, curriculum (classes → subjects → chapters → sections), " +
         "notifications, and support complaints. Health checks at /health and /health/db."
     )

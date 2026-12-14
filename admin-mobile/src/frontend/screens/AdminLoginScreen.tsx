@@ -201,6 +201,19 @@ export const AdminLoginScreen: React.FC<Props> = ({ navigation }) => {
                 <Text className="font-manrope-bold text-xs text-primary">Create account</Text>
               </TouchableOpacity>
             </View>
+
+            <View className="flex-row items-center justify-center mt-3">
+              <MaterialIcons name="shield" size={13} color={Colors.textMuted} />
+              <TouchableOpacity
+                onPress={() => navigation.navigate('SuperAdminLogin')}
+                activeOpacity={0.7}
+                className="ml-1"
+              >
+                <Text className="font-manrope-semibold text-[11px] text-textMuted">
+                  Super Admin console
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View className="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200">
