@@ -1,0 +1,77 @@
+import { create } from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApiBaseUrl, getApiErrorMessage } from './apiClient';
+import type {
+  SuperAdminAuthResponse,
+  SuperAdminLoginInput,
+  SuperAdminMeResponse,
+} from '../types/superAdmin';
+
+export const SUPER_ADMIN_TOKEN_KEY = '@vidya_super_admin_token';
+export const SUPER_ADMIN_USER_KEY = '@vidya_super_admin_user';
+
+/**
+ * Dedicated client for the platform console.
+ *
+ * It deliberately has **no** refresh-token interceptor: the super admin token
+ * is long-lived and stateless, so a 401 simply sends the operator back to the
+ * sign-in screen instead of trying to rotate an admin session.
+ */
+export const superAdminApi = create({
+  baseURL: getApiBaseUrl(),
+  timeout: 15000,
+  headers: {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  },
+});
+
+let inMemorySuperAdminToken: string | null = null;
+
+export const setSuperAdminAccessToken = (token: string | null) => {
+  inMemorySuperAdminToken = token;
+  if (token) {
+    superAdminApi.defaults.headers.common.Authorization = `Bearer ${token}`;
+  } else {
+    delete superAdminApi.defaults.headers.common.Authorization;
+  }
+};
+
+superAdminApi.interceptors.request.use(async (config) => {
+  let token = inMemorySuperAdminToken;
+  if (!token) {
+    try {
+      token = await AsyncStorage.getItem(SUPER_ADMIN_TOKEN_KEY);
+      if (token) inMemorySuperAdminToken = token;
+    } catch {
+      // ignore storage read failure
+    }
+  }
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const getSuperAdminErrorMessage = (
+  error: unknown,
+  fallback = 'Something went wrong. Please try again.'
+): string => getApiErrorMessage(error, fallback);
+
+export const superAdminAuthApi = {
+  login: async (input: SuperAdminLoginInput): Promise<SuperAdminAuthResponse> => {
+    const res = await superAdminApi.post<SuperAdminAuthResponse>(
+      '/api/v1/super-admin/auth/login',
+      input
+    );
+    return res.data;
+  },
+  me: async (): Promise<SuperAdminMeResponse> => {
+    const res = await superAdminApi.get<SuperAdminMeResponse>(
+      '/api/v1/super-admin/auth/me'
+    );
+    return res.data;
+  },
+};
+
+export default superAdminApi;

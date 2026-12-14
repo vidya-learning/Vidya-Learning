@@ -5,6 +5,7 @@ import { DbModule } from "./db/db.module";
 import { loadRootEnv, rootEnvFilePaths } from "./config/env";
 import { MailerModule } from "./mailer/mailer.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
 import { CurriculumModule } from "./modules/curriculum/curriculum.module";
 import { HealthModule } from "./modules/health/health.module";
 import { LearningModule } from "./modules/learning/learning.module";
@@ -33,6 +34,7 @@ loadRootEnv();
     MailerModule,
     AuthModule,
     AdminModule,
+    SuperAdminModule,
     HealthModule,
     StudentsModule,
     SchoolsModule,
