@@ -1,0 +1,232 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.calendarCard {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 2.5px solid #f0b429;
+  border-radius: 24px;
+  padding: 20px 22px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.calHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.monthTitle {
+  font-size: 18px;
+  font-weight: 850;
+  color: #e6a817;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.navBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.navBtn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--pale-peach);
+}
+
+.navBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.weekdayRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.weekdayCell {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.sundayText {
+  color: #dc2626;
+}
+
+.divider {
+  height: 1.5px;
+  background: #c7bdb7;
+  margin-bottom: 12px;
+}
+
+.daysGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.emptySlot {
+  height: 40px;
+}
+
+.dayBtn {
+  height: 40px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.dayBtn:hover {
+  transform: scale(1.06);
+}
+
+.dayPresent {
+  background: #24845d;
+  color: #ffffff;
+}
+
+.dayHalf {
+  background: #facc15;
+  color: #3a2d29;
+}
+
+.dayAbsent {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.daySunday {
+  background: transparent;
+  color: #dc2626;
+}
+
+.dayNeutral {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.dayToday {
+  border: 1.5px solid var(--primary);
+  background: var(--pale-peach);
+}
+
+.daySelected {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+.footerRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.detailStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.detailDate {
+  font-weight: 800;
+}
+
+.detailMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-secondary);
+}
+
+.detailMuted {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.detailBadge {
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.badgePresent {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badgeHalf {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.badgeAbsent {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 650;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.dotPresent {
+  background: #24845d;
+}
+
+.dotHalf {
+  background: #facc15;
+}
+
+.dotAbsent {
+  background: #dc2626;
+}

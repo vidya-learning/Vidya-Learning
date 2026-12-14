@@ -12,6 +12,7 @@ const CoursesPage = lazy(() => import('../pages/CoursesPage').then(m => ({ defau
 const SubjectDetailsPage = lazy(() => import('../pages/SubjectDetailsPage').then(m => ({ default: m.SubjectDetailsPage })));
 const ChapterReaderPage = lazy(() => import('../pages/ChapterReaderPage').then(m => ({ default: m.ChapterReaderPage })));
 const BookmarksPage = lazy(() => import('../pages/BookmarksPage').then(m => ({ default: m.BookmarksPage })));
+const AttendancePage = lazy(() => import('../pages/AttendancePage').then(m => ({ default: m.AttendancePage })));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const SettingsPage = lazy(() => import('../pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const ContactPage = lazy(() => import('../pages/ContactPage').then(m => ({ default: m.ContactPage })));
@@ -56,6 +57,7 @@ export function AppRouter() {
             element={<ChapterReaderPage />}
           />
           <Route path="/bookmarks" element={<BookmarksPage />} />
+          <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />

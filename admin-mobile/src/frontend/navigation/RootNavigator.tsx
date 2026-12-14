@@ -13,6 +13,7 @@ import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
 import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
+import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -26,6 +27,7 @@ export const RootNavigator: React.FC = () => {
   const admin = useAdminAuth();
   const superAdmin = useSuperAdminAuth();
   const loading = admin.loading || superAdmin.loading;
+  const isTeacher = admin.user?.role === 'TEACHER';
 
   return (
     <Stack.Navigator
@@ -54,6 +56,7 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="Home" component={AdminHomeScreen} options={{ animation: 'fade' }} />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+          {isTeacher ? <Stack.Screen name="Attendance" component={AttendanceUploadScreen} /> : null}
         </Stack.Group>
       )}
     </Stack.Navigator>

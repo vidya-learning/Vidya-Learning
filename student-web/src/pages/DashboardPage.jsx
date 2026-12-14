@@ -18,6 +18,7 @@ import { LearningHub } from '../components/learning/LearningComponents';
 import {
   BookOpen,
   Bookmark,
+  CalendarCheck,
   CheckCircle2,
   TrendingUp,
   ArrowRight,
@@ -184,6 +185,11 @@ export const DashboardPage = () => {
             <button onClick={() => navigate('/courses')} className={styles.secondaryBtn}>
               <BookOpen size={16} />
               <span>Browse All Subjects</span>
+            </button>
+
+            <button onClick={() => navigate('/attendance')} className={styles.secondaryBtn}>
+              <CalendarCheck size={16} />
+              <span>Attendance</span>
             </button>
           </div>
         </div>
