@@ -65,24 +65,45 @@ export const AttendanceScreen: React.FC<Props> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      setError(null);
       const data = await attendanceService.getMyAttendance(month);
+      setError(null);
       setSummary(data.summary);
       setRecords(data.records);
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not load attendance.'));
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, [month]);
 
   useEffect(() => {
+    let active = true;
+    attendanceService
+      .getMyAttendance(month)
+      .then((data) => {
+        if (!active) return;
+        setError(null);
+        setSummary(data.summary);
+        setRecords(data.records);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(getApiErrorMessage(err, 'Could not load attendance.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [month]);
+
+  const changeMonth = (delta: number) => {
     setLoading(true);
-    void load();
-  }, [load]);
+    setMonth((m) => shiftMonth(m, delta));
+  };
 
   const recent = [...records].reverse().slice(0, 14);
   const canGoNext = month < currentMonthStr();
@@ -105,7 +126,7 @@ export const AttendanceScreen: React.FC<Props> = ({ navigation }) => {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void load();
+              void refresh();
             }}
             tintColor={Colors.primary}
           />
@@ -175,8 +196,8 @@ export const AttendanceScreen: React.FC<Props> = ({ navigation }) => {
           ) : (
             <AttendanceStreakGraph
               month={month}
-              onPrevMonth={() => setMonth((m) => shiftMonth(m, -1))}
-              onNextMonth={() => canGoNext && setMonth((m) => shiftMonth(m, 1))}
+              onPrevMonth={() => changeMonth(-1)}
+              onNextMonth={() => canGoNext && changeMonth(1)}
               canGoNext={canGoNext}
               records={records}
             />
