@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -67,7 +67,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
   const [students, setStudents] = useState<AttendanceRosterStudent[]>([]);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const [loadingClasses, setLoadingClasses] = useState(true);
-  const [loadingRoster, setLoadingRoster] = useState(false);
+  const [loadingRoster, setLoadingRoster] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -93,29 +93,60 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
     };
   }, []);
 
-  const loadRoster = useCallback(async () => {
+  useEffect(() => {
     if (!selectedClassId) return;
-    setLoadingRoster(true);
-    setFeedback(null);
-    try {
-      const data = await attendanceApi.getRoster(selectedClassId, date, section);
-      setStudents(data.students);
-      const nextMarks: Record<string, boolean> = {};
-      for (const st of data.students) {
-        const currentVal = session === 'morning' ? st.morning : st.afternoon;
-        nextMarks[st.studentId] = currentVal ?? true;
-      }
-      setMarks(nextMarks);
-    } catch (err) {
-      setFeedback({ type: 'err', text: getApiErrorMessage(err) });
-    } finally {
-      setLoadingRoster(false);
-    }
+    let active = true;
+    attendanceApi
+      .getRoster(selectedClassId, date, section)
+      .then((data) => {
+        if (!active) return;
+        setFeedback(null);
+        setStudents(data.students);
+        const nextMarks: Record<string, boolean> = {};
+        for (const st of data.students) {
+          const currentVal = session === 'morning' ? st.morning : st.afternoon;
+          nextMarks[st.studentId] = currentVal ?? true;
+        }
+        setMarks(nextMarks);
+      })
+      .catch((err) => {
+        if (active) setFeedback({ type: 'err', text: getApiErrorMessage(err) });
+      })
+      .finally(() => {
+        if (active) setLoadingRoster(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedClassId, date, section, session]);
 
-  useEffect(() => {
-    void loadRoster();
-  }, [loadRoster]);
+  const selectClass = (classId: string) => {
+    if (classId === selectedClassId) return;
+    setLoadingRoster(true);
+    setFeedback(null);
+    setSelectedClassId(classId);
+  };
+
+  const selectSection = (sec: string) => {
+    if (sec === section) return;
+    setLoadingRoster(true);
+    setFeedback(null);
+    setSection(sec);
+  };
+
+  const updateDate = (nextDate: string) => {
+    if (nextDate === date) return;
+    setLoadingRoster(true);
+    setFeedback(null);
+    setDate(nextDate);
+  };
+
+  const selectSession = (nextSession: AttendanceSession) => {
+    if (nextSession === session) return;
+    setLoadingRoster(true);
+    setFeedback(null);
+    setSession(nextSession);
+  };
 
   const setAll = (present: boolean) => {
     const next: Record<string, boolean> = {};
@@ -205,7 +236,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
                   return (
                     <TouchableOpacity
                       key={cls.id}
-                      onPress={() => setSelectedClassId(cls.id)}
+                      onPress={() => selectClass(cls.id)}
                       activeOpacity={0.8}
                       className={`px-3.5 py-2 rounded-xl border ${
                         active ? 'bg-primary border-primary' : 'bg-white border-border'
@@ -234,7 +265,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
               return (
                 <TouchableOpacity
                   key={sec}
-                  onPress={() => setSection(sec)}
+                  onPress={() => selectSection(sec)}
                   activeOpacity={0.8}
                   className={`px-3 py-1.5 rounded-lg border ${
                     active ? 'bg-palePeach border-primary' : 'bg-white border-border'
@@ -257,7 +288,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
           </Text>
           <View className="flex-row items-center justify-between bg-white border border-border rounded-xl px-2 py-1.5 mb-3">
             <TouchableOpacity
-              onPress={() => setDate((d) => shiftDate(d, -1))}
+              onPress={() => updateDate(shiftDate(date, -1))}
               className="w-9 h-9 rounded-lg bg-surfaceSoft items-center justify-center"
             >
               <MaterialIcons name="chevron-left" size={20} color={Colors.textPrimary} />
@@ -271,14 +302,14 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
             <View className="flex-row items-center" style={{ gap: 6 }}>
               {date !== todayStr() ? (
                 <TouchableOpacity
-                  onPress={() => setDate(todayStr())}
+                  onPress={() => updateDate(todayStr())}
                   className="px-2.5 py-1.5 rounded-lg bg-palePeach"
                 >
                   <Text className="font-manrope-bold text-[10px] text-primary">Today</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
-                onPress={() => setDate((d) => shiftDate(d, 1))}
+                onPress={() => updateDate(shiftDate(date, 1))}
                 disabled={date >= todayStr()}
                 className="w-9 h-9 rounded-lg bg-surfaceSoft items-center justify-center"
                 style={{ opacity: date >= todayStr() ? 0.4 : 1 }}
@@ -297,7 +328,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
               return (
                 <TouchableOpacity
                   key={item}
-                  onPress={() => setSession(item)}
+                  onPress={() => selectSession(item)}
                   activeOpacity={0.85}
                   className={`flex-1 py-2.5 rounded-xl border items-center flex-row justify-center ${
                     active ? 'bg-primaryDark border-primaryDark' : 'bg-white border-border'
