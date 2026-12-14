@@ -707,18 +707,62 @@ async function seedChapterProgress(
   console.log(`Seeded chapter progress rows: ${count}`);
 }
 
+async function seedAttendance(
+  db: PoolClient,
+  students: { user: SeedUser; profile: SeedStudent }[],
+  teacherId: string
+) {
+  let count = 0;
+  const today = new Date();
+  for (let sIdx = 0; sIdx < students.length; sIdx++) {
+    const { user, profile } = students[sIdx]!;
+    for (let offset = 1; offset <= 49; offset++) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+      d.setUTCDate(d.getUTCDate() - offset);
+      if (d.getUTCDay() === 0) continue;
+      const dateStr = d.toISOString().slice(0, 10);
+      const pattern = (offset * 3 + sIdx * 5) % 14;
+      let morning = true;
+      let afternoon = true;
+      if (pattern === 2 || pattern === 9) {
+        afternoon = false;
+      } else if (pattern === 5) {
+        morning = false;
+      } else if (pattern === 11) {
+        morning = false;
+        afternoon = false;
+      }
+      await db.query(
+        `INSERT INTO "attendance_records"
+           ("id", "student_id", "class_id", "attendance_date", "morning", "afternoon", "marked_by", "updated_at")
+         VALUES ($1, $2, $3, $4::date, $5, $6, $7, (NOW() AT TIME ZONE 'UTC'))
+         ON CONFLICT ("student_id", "attendance_date") DO UPDATE SET
+           "class_id" = EXCLUDED."class_id",
+           "morning" = EXCLUDED."morning",
+           "afternoon" = EXCLUDED."afternoon",
+           "marked_by" = EXCLUDED."marked_by",
+           "updated_at" = EXCLUDED."updated_at"`,
+        [newId(), user.id, profile.activeClassId, dateStr, morning, afternoon, teacherId]
+      );
+      count++;
+    }
+  }
+  console.log(`Seeded attendance records: ${count}`);
+}
+
 async function main() {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
 
     await seedSchools(db);
-    await seedDemoStaff(db);
+    const { teacher } = await seedDemoStaff(db);
     const students = await seedUsers(db);
     await seedCurriculum(db);
     await seedStudentProfiles(db, students);
     await seedNotifications(db, students);
     await seedChapterProgress(db, students);
+    await seedAttendance(db, students, teacher.id);
 
     await db.query("COMMIT");
 

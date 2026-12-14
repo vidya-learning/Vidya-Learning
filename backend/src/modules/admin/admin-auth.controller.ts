@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ApiZodBody } from "../../common/zod-openapi";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthedRequest } from "../auth/jwt.guard";
-import { AdminRoleGuard } from "./admin-role.guard";
+import { StaffRoleGuard } from "../auth/staff-role.guard";
 import { AdminAuthService } from "./admin-auth.service";
 import {
   adminLoginBodySchema,
@@ -89,7 +89,7 @@ export class AdminAuthController {
   }
 
   @Get("me")
-  @UseGuards(JwtAuthGuard, AdminRoleGuard)
+  @UseGuards(JwtAuthGuard, StaffRoleGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Current authenticated admin",

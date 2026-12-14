@@ -6,4 +6,5 @@ export type RootStackParamList = {
   TeacherLogin: undefined;
   TeacherSignup: undefined;
   TeacherHome: undefined;
+  Attendance: undefined;
 };

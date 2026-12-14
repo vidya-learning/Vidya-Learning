@@ -11,6 +11,7 @@ import { AdminHomeScreen } from '../screens/AdminHomeScreen';
 import { TeacherLoginScreen } from '../screens/TeacherLoginScreen';
 import { TeacherSignupScreen } from '../screens/TeacherSignupScreen';
 import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
+import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -21,7 +22,8 @@ const LoadingScreen: React.FC = () => (
 );
 
 export const RootNavigator: React.FC = () => {
-  const { isAuthenticated, loading } = useAdminAuth();
+  const { isAuthenticated, loading, user } = useAdminAuth();
+  const isTeacher = user?.role === 'TEACHER';
 
   return (
     <Stack.Navigator
@@ -40,10 +42,14 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="TeacherLogin" component={TeacherLoginScreen} options={{ animation: 'none' }} />
           <Stack.Screen name="TeacherSignup" component={TeacherSignupScreen} />
         </Stack.Group>
+      ) : isTeacher ? (
+        <Stack.Group>
+          <Stack.Screen name="TeacherHome" component={TeacherHomeScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen name="Attendance" component={AttendanceUploadScreen} />
+        </Stack.Group>
       ) : (
         <Stack.Group>
           <Stack.Screen name="Home" component={AdminHomeScreen} options={{ animation: 'fade' }} />
-          <Stack.Screen name="TeacherHome" component={TeacherHomeScreen} options={{ animation: 'fade' }} />
         </Stack.Group>
       )}
     </Stack.Navigator>

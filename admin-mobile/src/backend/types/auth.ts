@@ -11,7 +11,7 @@ export interface AdminUser {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'SUPER_ADMIN';
+  role: 'ADMIN' | 'SUPER_ADMIN' | 'TEACHER';
   designation: string | null;
   phone: string | null;
   avatarUrl: string;

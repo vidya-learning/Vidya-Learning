@@ -201,6 +201,19 @@ export const AdminLoginScreen: React.FC<Props> = ({ navigation }) => {
                 <Text className="font-manrope-bold text-xs text-primary">Create account</Text>
               </TouchableOpacity>
             </View>
+
+            <View className="flex-row items-center justify-center mt-3">
+              <Text className="font-manrope-medium text-xs text-textSecondary">
+                Faculty / Teacher?
+              </Text>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('TeacherLogin')}
+                activeOpacity={0.7}
+                className="ml-1"
+              >
+                <Text className="font-manrope-bold text-xs text-primary">Faculty Sign In</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View className="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200">

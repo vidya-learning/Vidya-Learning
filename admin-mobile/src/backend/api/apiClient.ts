@@ -7,6 +7,12 @@ import type {
   AdminRefreshResponse,
   AdminSignupInput,
 } from '../types/auth';
+import type {
+  AttendanceClassItem,
+  AttendanceRosterResponse,
+  MarkAttendanceInput,
+  MarkAttendanceResponse,
+} from '../types/attendance';
 
 export const ADMIN_TOKEN_KEY = '@vidya_admin_auth_token';
 export const ADMIN_REFRESH_TOKEN_KEY = '@vidya_admin_refresh_token';
@@ -263,6 +269,31 @@ export const adminAuthApi = {
     } catch {
       // best effort
     }
+  },
+};
+
+export const attendanceApi = {
+  getClasses: async (): Promise<AttendanceClassItem[]> => {
+    const res = await api.get<AttendanceClassItem[]>('/api/v1/attendance/classes');
+    return res.data;
+  },
+  getRoster: async (
+    classId: string,
+    date: string,
+    section?: string
+  ): Promise<AttendanceRosterResponse> => {
+    const res = await api.get<AttendanceRosterResponse>('/api/v1/attendance/roster', {
+      params: {
+        classId,
+        date,
+        ...(section && section !== 'ALL' ? { section } : {}),
+      },
+    });
+    return res.data;
+  },
+  markAttendance: async (input: MarkAttendanceInput): Promise<MarkAttendanceResponse> => {
+    const res = await api.post<MarkAttendanceResponse>('/api/v1/attendance/mark', input);
+    return res.data;
   },
 };
 

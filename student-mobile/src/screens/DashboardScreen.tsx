@@ -176,6 +176,23 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
         </TouchableOpacity>
 
+        <TouchableOpacity
+          className="rounded-[22px] bg-white border border-border p-4 flex-row items-center gap-3"
+          onPress={() => navigation.navigate('Attendance')}
+          activeOpacity={0.88}
+        >
+          <View className="w-11 h-11 rounded-xl bg-successBg items-center justify-center">
+            <MaterialIcons name="event-available" size={23} color={Colors.success} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-manrope-extrabold text-sm text-textPrimary">Attendance Streak</Text>
+            <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+              View daily morning & afternoon attendance map
+            </Text>
+          </View>
+          <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
+        </TouchableOpacity>
+
         {/* Curriculum Overview / Stats Grid - Dynamic to Enrolled Class */}
         <View className="flex-row items-center justify-between">
           <View>

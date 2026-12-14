@@ -262,9 +262,11 @@ export class AdminAuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    const isAdminRole =
-      user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
-    if (!user || !isAdminRole) {
+    const isStaffRole =
+      user?.role === "ADMIN" ||
+      user?.role === "SUPER_ADMIN" ||
+      user?.role === "TEACHER";
+    if (!user || !isStaffRole) {
       this.fail("Invalid or expired refresh token", 401);
     }
 
@@ -287,7 +289,12 @@ export class AdminAuthService {
 
   async me(userId: string) {
     const user = await this.findAdminUserById(userId);
-    if (!user || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
+    if (
+      !user ||
+      (user.role !== "ADMIN" &&
+        user.role !== "SUPER_ADMIN" &&
+        user.role !== "TEACHER")
+    ) {
       this.fail("Unauthorized", 401);
     }
     return { user: this.toUserDto(user) };
