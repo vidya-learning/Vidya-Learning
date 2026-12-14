@@ -8,6 +8,7 @@ import Colors from '../constants/colors';
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
 import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
+import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 
@@ -20,7 +21,7 @@ const LoadingScreen: React.FC = () => (
 );
 
 export const RootNavigator: React.FC = () => {
-  const { isAuthenticated, loading } = useAdminAuth();
+  const { isAuthenticated, loading, user } = useAdminAuth();
 
   return (
     <Stack.Navigator
@@ -39,7 +40,11 @@ export const RootNavigator: React.FC = () => {
         </Stack.Group>
       ) : (
         <Stack.Group>
-          <Stack.Screen name="Home" component={AdminHomeScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen
+            name="Home"
+            component={user?.role === 'TEACHER' ? TeacherHomeScreen : AdminHomeScreen}
+            options={{ animation: 'fade' }}
+          />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         </Stack.Group>
