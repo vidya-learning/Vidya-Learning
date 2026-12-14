@@ -5,4 +5,7 @@ export type RootStackParamList = {
   Home: undefined;
   AddAccount: { role: 'STUDENT' | 'TEACHER' };
   EditProfile: undefined;
+  SuperAdminLogin: undefined;
+  SuperAdminHome: undefined;
+  Attendance: undefined;
 };

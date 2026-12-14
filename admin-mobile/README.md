@@ -7,6 +7,10 @@ Expo / React Native admin app for **Admins / Principals**. Shares the student ap
 - **Admin signup** — registers a school/organisation and creates its first `ADMIN` account.
 - **Admin signin** — email/password login, rotating refresh tokens, persisted session.
 - **Admin dashboard** — organisation snapshot with placeholders for student/faculty/result/announcement actions (next iterations).
+- **Super Admin console** — separate sign-in for the single platform operator (hard-coded,
+  env-overridable account). It sits above organisations: manage schools, app settings and
+  security/audit events. The Super Admin never takes part in school activity; each
+  organisation's principal runs its students, faculty and results.
 
 ## Run
 
@@ -20,9 +24,14 @@ npm test               # auth/session regression tests
 npm run lint
 ```
 
-API: `/api/v1/admin/auth/{signup,login,refresh,logout,me}` (see `backend/docs/api-guide.md`).
+API: `/api/v1/admin/auth/{signup,login,refresh,logout,me}` for organisations and
+`/api/v1/super-admin/auth/{login,me}` for the platform console (see `backend/docs/api-guide.md`).
 
 Demo principal (after `npm run db:seed` in `backend/`): `principal@vidya.test` / `PrincipalDemo1!`.
+
+Super Admin defaults (override with `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in the API
+environment): `superadmin@vidya.app` / `SuperAdmin@123`. Open it from
+**Organisation sign in → Super Admin console**.
 
 ## Structure
 
@@ -54,16 +63,20 @@ App.tsx                             fonts, phone frame, providers
 src/frontend/                       presentation only
   navigation/RootNavigator.tsx      auth-gated stack
   navigation/types.ts               screen param list
-  screens/                          login, signup, dashboard
+  screens/                          login, signup, dashboard, super admin console
   components/                       BrandMark, FormField
   constants/colors.ts               design tokens
 
 src/backend/                        data, state and API access
   api/apiClient.ts                  axios instance + token refresh + endpoints
+  api/superAdminClient.ts           separate axios client for the platform console
   hooks/useAdminAuth.tsx            auth context consumed by screens
+  hooks/useSuperAdminAuth.tsx       super admin auth context
   store/index.ts                    Redux Toolkit store
   store/slices/adminAuthSlice.ts    session, profile and status state
+  store/slices/superAdminAuthSlice.ts  platform-owner session state
   types/auth.ts                     request/response types shared with the API
+  types/superAdmin.ts               super admin request/response types
 
 assets/                             logo and static files
 ```
