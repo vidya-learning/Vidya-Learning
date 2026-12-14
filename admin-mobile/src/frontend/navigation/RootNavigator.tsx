@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -9,6 +10,7 @@ import Colors from '../constants/colors';
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
 import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
+import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
@@ -53,7 +55,11 @@ export const RootNavigator: React.FC = () => {
         </Stack.Group>
       ) : (
         <Stack.Group>
-          <Stack.Screen name="Home" component={AdminHomeScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen
+            name="Home"
+            component={isTeacher ? TeacherHomeScreen : AdminHomeScreen}
+            options={{ animation: 'fade' }}
+          />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
           {isTeacher ? <Stack.Screen name="Attendance" component={AttendanceUploadScreen} /> : null}
