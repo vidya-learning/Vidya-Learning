@@ -11,73 +11,58 @@ jobs:
   lint-test-typecheck:
     runs-on: ubuntu-latest
     steps:
-      - name: ❗ Cancel redundant runs
+      - name: Cancel redundant runs
         uses: styfle/cancel-workflow-action@0.12.0
         with:
-          git_token: ${{ secrets.GITHUB_TOKEN }}
+          git_token: ${{ github.token }}
 
-      - name: ⬇️ Checkout branch
+      - name: Checkout branch
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # Need full history for rebase check
+          fetch-depth: 0
 
-      - name: 📦 Setup Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 📥 Install dependencies
-        run: |
-          cd admin-mobile
-          npm install
+      - name: Install dependencies
+        run: cd admin-mobile && npm install
 
-      - name: 🔍 Check if branch is up to date with main
+      - name: Check if branch is up to date with main
         run: |
           cd admin-mobile
-          echo "🔍 Checking if PR branch is up to date with main..."
-          # Fetch main
+          echo "Checking if PR branch is up to date with main..."
           git fetch origin main
-          # Check how many commits ahead/behind we are
           BEHIND=$(git log main..HEAD --oneline | wc -l)
           AHEAD=$(git log HEAD..main --oneline | wc -l)
-          echo "📊 Branch analysis:"
-          echo "   - Commits behind main: $BEHIND"
-          echo "   - Commits ahead of main: $AHEAD"
+          echo "Branch analysis:"
+          echo "  - Commits behind main: $BEHIND"
+          echo "  - Commits ahead of main: $AHEAD"
           if [ "$BEHIND" -gt 0 ]; then
             echo "❌ FAIL: Your PR branch is $BEHIND commit(s) behind main."
-            echo "🔄 Please rebase your branch before merging:"
-            echo "   git checkout $GITHUB_HEAD_REF"
-            echo "   git rebase origin/main"
-            echo "   git push --force-with-lease origin $GITHUB_HEAD_REF"
+            echo "Please rebase your branch before merging:"
+            echo "  git checkout $GITHUB_HEAD_REF"
+            echo "  git rebase origin/main"
+            echo "  git push --force-with-lease origin $GITHUB_HEAD_REF"
             exit 1
-          elif [ "$AHEAD" -gt 10 ]; then
-            echo "⚠️ Warning: Your branch is $AHEAD commit(s) ahead of main."
-            echo "   This may indicate you have local commits not on remote."
           else
             echo "✅ Branch is up to date with main."
           fi
 
-      - name: 🏃‍♂️ Run lint
-        run: |
-          cd admin-mobile
-          npm run lint
+      - name: Run lint
+        run: cd admin-mobile && npm run lint
 
-      - name: 📏 Run typecheck
-        run: |
-          cd admin-mobile
-          npm run typecheck
+      - name: Run typecheck
+        run: cd admin-mobile && npm run typecheck
 
-      - name: ✅ Run tests
-        run: |
-          cd admin-mobile
-          npm test
+      - name: Run tests
+        run: cd admin-mobile && npm test
 
-      - name: 📦 Build
-        run: |
-          cd admin-mobile
-          npm run build
+      - name: Build
+        run: cd admin-mobile && npm run build
 
-      - name: 📤 Upload coverage
+      - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -85,14 +70,11 @@ jobs:
           path: admin-mobile/
           retention-days: 30
 
-  # Conditional: Only run deployment if PR is merged (not just opened)
-  deploy:
-    needs: lint-test-typecheck
-    if: github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
-    steps:
-      - name: 📦 Deploy on merge
-        run: |
-          echo "🎉 PR was merged! Deploying admin mobile app..."
-          # Add your deployment logic here
-          echo "Deployment would happen here"
+    # Conditional: Only run deployment if PR is merged (not just opened)
+    deploy:
+      needs: lint-test-typecheck
+      if: github.event.pull_request.merged == true
+      runs-on: ubuntu-latest
+      steps:
+        - name: Deploy on merge
+          run: echo "PR was merged! Deploying admin mobile app..."
