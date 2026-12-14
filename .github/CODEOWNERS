@@ -1,1 +1,22 @@
-* @23f3001167
+# CODEOWNERS — owner-only control of CI/CD and build configuration.
+#
+# Changes to any path listed below require an approving review from
+# @23f3001167 (the repository owner) before they can be merged.
+# Collaborators with write access cannot satisfy this review themselves.
+
+# All GitHub Actions workflows and CI configuration
+/.github/ @23f3001167
+
+# Build / test / lint commands used by CI
+/backend/package.json @23f3001167
+/backend/package-lock.json @23f3001167
+/backend/db/package.json @23f3001167
+
+/admin-mobile/package.json @23f3001167
+/admin-mobile/package-lock.json @23f3001167
+
+/student-mobile/package.json @23f3001167
+/student-mobile/package-lock.json @23f3001167
+
+/student-web/package.json @23f3001167
+/student-web/package-lock.json @23f3001167
