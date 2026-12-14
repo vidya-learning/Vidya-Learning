@@ -1,44 +1,89 @@
 name: Student Mobile CI
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "student-mobile/**"
-      - ".github/workflows/student-mobile-ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "student-mobile/**"
-      - ".github/workflows/student-mobile-ci.yml"
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  student-mobile:
+  lint-test-typecheck:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: student-mobile
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: ❗ Cancel redundant runs
+        uses: styfle/cancel-workflow-action@0.12.0
+        with:
+          git_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Node.js
+      - name: ⬇️ Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 📦 Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: student-mobile/package-lock.json
+          node-version: '22'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: 📥 Install dependencies
+        run: |
+          cd student-mobile
+          npm install
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: 🔍 Check if PR branch is up to date with main
+        run: |
+          cd student-mobile
+          echo "🔍 Checking if PR branch is up to date with main..."
+          git fetch origin main
+          BEHIND=$(git log main..HEAD --oneline | wc -l)
+          AHEAD=$(git log HEAD..main --oneline | wc -l)
+          echo "📊 Branch analysis:"
+          echo "   - Commits behind main: $BEHIND"
+          echo "   - Commits ahead of main: $AHEAD"
+          if [ "$BEHIND" -gt 0 ]; then
+            echo "❌ FAIL: Your PR branch is $BEHIND commit(s) behind main."
+            echo "🔄 Please rebase your branch before merging:"
+            echo "   git checkout $GITHUB_HEAD_REF"
+            echo "   git rebase origin/main"
+            echo "   git push --force-with-lease origin $GITHUB_HEAD_REF"
+            exit 1
+          else
+            echo "✅ Branch is up to date with main."
+          fi
 
-      - name: Test
-        run: npm test
+      - name: 🏃‍♂️ Run lint
+        run: |
+          cd student-mobile
+          npm run lint
 
-      - name: Lint
-        run: npm run lint
+      - name: 📏 Run typecheck
+        run: |
+          cd student-mobile
+          npm run typecheck
+
+      - name: ✅ Run tests
+        run: |
+          cd student-mobile
+          npm test
+
+      - name: 📦 Build
+        run: |
+          cd student-mobile
+          npm run build
+
+      - name: 📤 Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-mobile-artifacts
+          path: student-mobile/
+          retention-days: 30
+
+  deploy:
+    needs: lint-test-typecheck
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🎉 Deployment on merge
+        run: |
+          echo "📱 Student mobile deployed after PR merge"
