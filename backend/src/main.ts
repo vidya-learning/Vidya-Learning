@@ -7,6 +7,8 @@ import {
   NestFastifyApplication,
 } from "@nestjs/platform-fastify";
 import { AppModule } from "./app.module";
+import { DbService } from "./db/db.service";
+import { registerSecurityEvents } from "./modules/management/security-events";
 import { HttpErrorFilter } from "./common/http-exception.filter";
 import {
   avatarsDir,
@@ -25,6 +27,7 @@ async function bootstrap() {
     AppModule,
     new FastifyAdapter({ logger: true })
   );
+  registerSecurityEvents(app.getHttpAdapter().getInstance(), app.get(DbService));
 
   // Fastify's CORS defaults only allow GET/HEAD/POST. The mobile web build
   // needs DELETE (bookmark removal) and PUT/PATCH (progress/profile updates),

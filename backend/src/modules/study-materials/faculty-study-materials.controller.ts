@@ -33,6 +33,7 @@ import {
   type FacultyUpdateMaterialInput,
 } from "./dto/study-materials.schemas";
 import { StudyMaterialsService } from "./study-materials.service";
+import { AccessService } from "../management/access.service";
 
 const multipartValue = (
   fields: Record<string, unknown>,
@@ -51,20 +52,21 @@ const multipartValue = (
 @Controller("api/v1/faculty")
 export class FacultyStudyMaterialsController {
   constructor(
-    @Inject(StudyMaterialsService) private readonly materials: StudyMaterialsService
+    @Inject(StudyMaterialsService) private readonly materials: StudyMaterialsService,
+    @Inject(AccessService) private readonly access: AccessService
   ) {}
 
   @Get("classes")
   @ApiOperation({ summary: "Classes available for activities and material uploads" })
-  listClasses() {
-    return this.materials.listClasses();
+  listClasses(@Req() req: AuthedRequest) {
+    return this.access.classes(req.user!.sub);
   }
 
   @Get("classes/:classId/subjects")
   @ApiOperation({ summary: "Subjects for a class" })
   @ApiPathParam("classId", { description: "Class id" })
-  listSubjects(@Param("classId") classId: string) {
-    return this.materials.listSubjects(classId);
+  listSubjects(@Req() req: AuthedRequest, @Param("classId") classId: string) {
+    return this.access.subjects(req.user!.sub, classId);
   }
 
   @Get("materials")

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { ManagementModule } from "./modules/management/management.module";
 import { ConfigModule } from "@nestjs/config";
 import { AuthModule } from "./modules/auth/auth.module";
 import { DbModule } from "./db/db.module";
@@ -34,6 +35,7 @@ loadRootEnv();
       envFilePath: rootEnvFilePaths(),
     }),
     DbModule,
+    ManagementModule,
     MailerModule,
     AuthModule,
     AdminModule,

@@ -19,10 +19,11 @@ const QUICK_ACTIONS: {
   label: string;
   caption: string;
   role?: 'STUDENT' | 'TEACHER';
-  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials';
+  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials' | 'Management';
 }[] = [
   { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
   { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
+  { icon: 'manage-accounts', label: 'Manage School', caption: 'Accounts, classes & faculty assignments', screen: 'Management' },
   { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks', screen: 'Results' },
   { icon: 'campaign', label: 'Announcements', caption: 'Notify the school', screen: 'Announcements' },
   { icon: 'forum', label: 'Doubts', caption: 'Answer student questions', screen: 'Doubts' },

@@ -2,9 +2,11 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  Inject,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { AccessService } from "../management/access.service";
 import type { FastifyRequest } from "fastify";
 import { verifyAccessToken, type JwtPayload } from "../auth/jwt";
 import { isStudent } from "../auth/roles";
@@ -19,9 +21,10 @@ export type PdfViewRequest = FastifyRequest & {
  */
 @Injectable()
 export class PdfViewGuard implements CanActivate {
-  constructor(private readonly config: ConfigService) {}
+  constructor(@Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AccessService) private readonly access: AccessService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<PdfViewRequest>();
     const query = req.query as Record<string, unknown> | undefined;
     const bearer = req.headers.authorization?.startsWith("Bearer ")
@@ -35,6 +38,7 @@ export class PdfViewGuard implements CanActivate {
       try {
         const payload = verifyAccessToken(token, this.config);
         if (isStudent(payload)) {
+          await this.access.session(payload);
           req.user = payload;
           return true;
         }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigService } from "@nestjs/config";
 import bcrypt from "bcrypt";
 import { AdminAuthService } from "../src/modules/admin/admin-auth.service";
+import { ManagementService } from "../src/modules/management/management.service";
 import { DbService } from "../src/db/db.service";
 import { hashRefreshToken } from "../src/modules/auth/auth.service";
 import { verifyAccessToken } from "../src/modules/auth/jwt";
@@ -20,9 +21,11 @@ const user = {
 
 describe("admin authentication", () => {
   const db = { queryOne: vi.fn(), query: vi.fn(), tx: vi.fn() };
-  const service = new AdminAuthService(db as unknown as DbService, config);
+  const settings = { settings: vi.fn() };
+  const service = new AdminAuthService(db as unknown as DbService, config, settings as unknown as ManagementService);
   beforeEach(() => {
     vi.resetAllMocks();
+    settings.settings.mockResolvedValue({ organisationSignupEnabled: true });
     db.query.mockResolvedValue({ rows: [] });
     db.tx.mockImplementation(async (callback) => callback({ query: db.query }));
   });
@@ -98,6 +101,12 @@ describe("admin authentication", () => {
     expect(verifyAccessToken(result.accessToken, config).sub).toBe(user.id);
     expect(verifyAccessToken(result.accessToken, config).role).toBe(role);
     await expect(service.refresh("old-token")).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("enforces platform signup settings before creating an account", async () => {
+    settings.settings.mockResolvedValue({ organisationSignupEnabled: false });
+    await expect(service.signup(input)).rejects.toMatchObject({ status: 403 });
+    expect(db.tx).not.toHaveBeenCalled();
   });
 
   it("restores teacher identity and linked school through me", async () => {

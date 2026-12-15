@@ -21,6 +21,7 @@ import { ResultsScreen } from '../screens/ResultsScreen';
 import { DoubtsScreen } from '../screens/DoubtsScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { MaterialsScreen } from '../screens/MaterialsScreen';
+import { ManagementScreen } from '../screens/ManagementScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -34,10 +35,7 @@ export const RootNavigator: React.FC = () => {
   const admin = useAdminAuth();
   const superAdmin = useSuperAdminAuth();
   const loading = admin.loading || superAdmin.loading;
-  const email = (admin.user?.email ?? '').trim().toLowerCase();
-  const isTeacher =
-    !email.startsWith('principal@') &&
-    (admin.user?.role === 'TEACHER' || email.startsWith('teacher'));
+  const isTeacher = admin.user?.role === 'TEACHER';
 
   return (
     <Stack.Navigator
@@ -56,6 +54,7 @@ export const RootNavigator: React.FC = () => {
             component={SuperAdminHomeScreen}
             options={{ animation: 'fade' }}
           />
+          <Stack.Screen name="Management" component={ManagementScreen} />
           <Stack.Screen
             name="SuperAdminCreateOrganisation"
             component={SuperAdminCreateOrganisationScreen}
@@ -81,6 +80,7 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="Doubts" component={DoubtsScreen} />
           <Stack.Screen name="Activities" component={ActivitiesScreen} />
           <Stack.Screen name="Materials" component={MaterialsScreen} />
+          {!isTeacher ? <Stack.Screen name="Management" component={ManagementScreen} /> : null}
           {!isTeacher ? <Stack.Screen name="Results" component={ResultsScreen} /> : null}
         </Stack.Group>
       )}

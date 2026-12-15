@@ -71,6 +71,13 @@ export class StaffService {
           );
           classId = result.rows[0]?.id ?? null;
           if (!classId) this.fail("The selected class has not been configured.", 400);
+          if (actor.role === "TEACHER") {
+            const assignment = await client.query(
+              `SELECT id FROM faculty_assignments WHERE teacher_id=$1 AND school_id=$2 AND class_id=$3 LIMIT 1`,
+              [actorId, actor.schoolId, classId],
+            );
+            if (!assignment.rows.length) this.fail("You can create students only in your assigned classes.", 403);
+          }
         }
         await client.query(
           `INSERT INTO "User" ("id", "email", "name", "role", "passwordHash", "emailVerifiedAt", "createdByUserId")

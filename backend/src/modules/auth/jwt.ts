@@ -6,6 +6,7 @@ export type JwtPayload = {
   sub: string;
   email: string;
   role: UserRole;
+  tokenVersion?: number;
 };
 
 /** Short-lived access token lifetime (override with ACCESS_TOKEN_TTL, e.g. "15m"). */
@@ -66,5 +67,6 @@ export const verifyAccessToken = (
   if (!sub || !email || !USER_ROLE_VALUES.includes(role)) {
     throw new Error("Invalid token payload");
   }
-  return { sub, email, role };
+  const tokenVersion = (decoded as JwtPayload).tokenVersion;
+  return { sub, email, role, ...(tokenVersion === undefined ? {} : { tokenVersion }) };
 };

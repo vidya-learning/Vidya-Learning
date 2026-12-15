@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { newId } from "../../common/ids";
+import { AccessService } from "../management/access.service";
 import { clientQuery, DbService, SQL_NOW_UTC } from "../../db/db.service";
 import type { MarkAttendanceInput } from "./dto/attendance.schemas";
 
@@ -44,9 +45,11 @@ export const computeAttendanceDay = (
 
 @Injectable()
 export class AttendanceService {
-  constructor(@Inject(DbService) private readonly db: DbService) {}
+  constructor(@Inject(DbService) private readonly db: DbService,
+    @Inject(AccessService) private readonly access: AccessService) {}
 
-  async listClasses() {
+  async listClasses(staffUserId: string) {
+    const actor = await this.access.staff(staffUserId);
     const { rows } = await this.db.query<{
       id: string;
       grade: number;
@@ -57,14 +60,18 @@ export class AttendanceService {
       `SELECT sc."id", sc."grade", sc."title", sc."subtitle",
               (SELECT COUNT(*)::int FROM "StudentProfile" sp
                 JOIN "User" u ON u."id" = sp."userId"
-               WHERE sp."activeClassId" = sc."id" AND u."role" = 'STUDENT') AS "studentCount"
+               WHERE sp."activeClassId" = sc."id" AND sp."schoolId"=$2 AND u."isActive" AND u."role" = 'STUDENT') AS "studentCount"
          FROM "SchoolClass" sc
-        ORDER BY sc."grade" ASC, sc."id" ASC`
+        WHERE $3::text='ADMIN' OR EXISTS (SELECT 1 FROM faculty_assignments f
+          WHERE f.teacher_id=$1 AND f.school_id=$2 AND f.class_id=sc.id)
+        ORDER BY sc."grade" ASC, sc."id" ASC`,
+      [staffUserId, actor.schoolId, actor.role]
     );
     return rows;
   }
 
-  async getClassRoster(classId: string, date?: string, section?: string) {
+  async getClassRoster(staffUserId: string, classId: string, date?: string, section?: string) {
+    const actor = await this.access.classAccess(staffUserId, classId);
     const targetDate = date || todayIso();
     const cls = await this.db.queryOne<{ id: string; title: string }>(
       `SELECT "id", "title" FROM "SchoolClass" WHERE "id" = $1`,
@@ -72,7 +79,7 @@ export class AttendanceService {
     );
     if (!cls) throw new NotFoundException({ error: "Class not found" });
 
-    const params: unknown[] = [classId, targetDate];
+    const params: unknown[] = [classId, targetDate, actor.schoolId];
     let sectionClause = "";
     if (section && section.trim() && section.trim().toUpperCase() !== "ALL") {
       params.push(section.trim().toUpperCase());
@@ -93,7 +100,8 @@ export class AttendanceService {
          LEFT JOIN "attendance_records" ar
            ON ar."student_id" = u."id" AND ar."attendance_date" = $2::date
         WHERE u."role" = 'STUDENT'
-          AND sp."activeClassId" = $1
+           AND sp."activeClassId" = $1
+           AND sp."schoolId" = $3 AND u."isActive"
           ${sectionClause}
         ORDER BY NULLIF(sp."rollNumber", '') ASC NULLS LAST, u."name" ASC`,
       params
@@ -124,6 +132,7 @@ export class AttendanceService {
   }
 
   async markSessionAttendance(staffUserId: string, input: MarkAttendanceInput) {
+    const actor = await this.access.classAccess(staffUserId, input.classId);
     const cls = await this.db.queryOne<{ id: string }>(
       `SELECT "id" FROM "SchoolClass" WHERE "id" = $1`,
       [input.classId]
@@ -132,8 +141,10 @@ export class AttendanceService {
 
     const uniqueIds = Array.from(new Set(input.entries.map((e) => e.studentId)));
     const { rows: validUsers } = await this.db.query<{ id: string }>(
-      `SELECT "id" FROM "User" WHERE "id" = ANY($1::text[]) AND "role" = 'STUDENT'`,
-      [uniqueIds]
+      `SELECT u."id" FROM "User" u JOIN "StudentProfile" sp ON sp."userId"=u.id
+       WHERE u."id" = ANY($1::text[]) AND u."role" = 'STUDENT' AND u."isActive"
+       AND sp."schoolId"=$2 AND sp."activeClassId"=$3`,
+      [uniqueIds, actor.schoolId, input.classId]
     );
     if (validUsers.length !== uniqueIds.length) {
       throw new BadRequestException({ error: "One or more student ids are invalid" });
@@ -168,7 +179,7 @@ export class AttendanceService {
       }
     });
 
-    const roster = await this.getClassRoster(input.classId, input.date);
+    const roster = await this.getClassRoster(staffUserId, input.classId, input.date);
     return {
       success: true,
       classId: input.classId,

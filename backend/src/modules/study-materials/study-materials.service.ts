@@ -13,6 +13,7 @@ import {
   PayloadTooLargeException,
 } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
+import { AccessService } from "../management/access.service";
 import { assertPdfMimeType, PdfInspector } from "./pdf-validation";
 import {
   assertPdfFilename,
@@ -120,7 +121,8 @@ const toStaffDto = (row: MaterialRow) => ({
 
 @Injectable()
 export class StudyMaterialsService {
-  constructor(@Inject(DbService) private readonly db: DbService) {}
+  constructor(@Inject(DbService) private readonly db: DbService,
+    @Inject(AccessService) private readonly access: AccessService) {}
 
   // ------------------------------------------------------------- classes --
 
@@ -185,8 +187,11 @@ export class StudyMaterialsService {
 
   async listForStaff(staffUserId: string, query: FacultyListMaterialsQuery) {
     const schoolId = await this.staffSchool(staffUserId);
-    const conditions = [`sm."school_id" = $1`];
-    const params: unknown[] = [schoolId];
+    const conditions = [`sm."school_id" = $1`, `(
+      EXISTS (SELECT 1 FROM "User" u WHERE u.id=$2 AND u.role='ADMIN') OR
+      EXISTS (SELECT 1 FROM faculty_assignments f WHERE f.teacher_id=$2
+        AND f.school_id=$1 AND f.class_id=s."classId" AND f.subject_id=s.id))`];
+    const params: unknown[] = [schoolId, staffUserId];
 
     if (query.classId) {
       params.push(query.classId);
@@ -220,6 +225,7 @@ export class StudyMaterialsService {
   ) {
     const schoolId = await this.staffSchool(staffUserId);
     const subject = await this.findSubject(input.subject_id);
+    await this.access.classAccess(staffUserId, subject.classId, subject.id);
 
     assertPdfMimeType(upload.mimetype);
     const originalFilename = sanitizeOriginalFilename(upload.filename);
@@ -281,12 +287,14 @@ export class StudyMaterialsService {
   ) {
     const schoolId = await this.staffSchool(staffUserId);
     const current = await this.findSchoolMaterial(id, schoolId);
+    await this.access.classAccess(staffUserId, current.classId, current.subjectId);
     const nextSubjectId = input.subject_id ?? input.subjectId;
 
     let nextStorageKey = current.storageKey;
     let move: { from: string; to: string } | null = null;
     if (nextSubjectId && nextSubjectId !== current.subjectId) {
       const subject = await this.findSubject(nextSubjectId);
+      await this.access.classAccess(staffUserId, subject.classId, subject.id);
       // Subject reassignment stays within the material's class.
       if (subject.classId !== current.classId) {
         throw new BadRequestException({
@@ -346,6 +354,7 @@ export class StudyMaterialsService {
   async removeForStaff(staffUserId: string, id: string) {
     const schoolId = await this.staffSchool(staffUserId);
     const row = await this.findSchoolMaterial(id, schoolId);
+    await this.access.classAccess(staffUserId, row.classId, row.subjectId);
     const filePath = resolveStoragePath(row.storageKey);
     const trashPath = `${filePath}.deleting-${randomUUID()}`;
 

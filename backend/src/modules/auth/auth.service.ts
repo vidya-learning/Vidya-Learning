@@ -20,9 +20,11 @@ type UserRow = {
   role: string;
   passwordHash: string;
   emailVerifiedAt: Date | null;
+  isActive: boolean;
+  tokenVersion: number;
 };
 
-const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt"`;
+const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion"`;
 
 /**
  * Student auth service — login, refresh (rotating), logout, session (`me`).
@@ -41,9 +43,9 @@ export class AuthService {
     throw new HttpException({ error: message }, statusCode);
   }
 
-  private issueAccessToken(user: { id: string; email: string }): string {
+  private issueAccessToken(user: { id: string; email: string; tokenVersion: number }): string {
     return signAccessToken(
-      { sub: user.id, email: user.email, role: "STUDENT" },
+      { sub: user.id, email: user.email, role: "STUDENT", tokenVersion: user.tokenVersion },
       this.config
     );
   }
@@ -77,7 +79,7 @@ export class AuthService {
     }
 
     // Provisioned accounts should already be marked verified by the school/seed.
-    if (!user.emailVerifiedAt) {
+    if (!user.emailVerifiedAt || user.isActive === false) {
       this.fail("Account not active. Contact your school.", 403);
     }
 
@@ -113,7 +115,7 @@ export class AuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    if (!user || user.role !== "STUDENT") {
+    if (!user || user.role !== "STUDENT" || user.isActive === false) {
       this.fail("Invalid or expired refresh token", 401);
     }
 

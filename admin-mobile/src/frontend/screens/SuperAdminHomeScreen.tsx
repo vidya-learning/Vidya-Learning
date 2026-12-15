@@ -13,12 +13,12 @@ import type { RootStackParamList } from '../navigation/types';
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 type Props = NativeStackScreenProps<RootStackParamList, 'SuperAdminHome'>;
 
-const PLATFORM_ACTIONS: { icon: IconName; label: string; caption: string; route?: keyof RootStackParamList }[] = [
+const PLATFORM_ACTIONS: { icon: IconName; label: string; caption: string; route?: keyof RootStackParamList; mode?: 'accounts' | 'settings' | 'events' }[] = [
   { icon: 'add-business', label: 'Create Organisation', caption: 'Provision a school + principal', route: 'SuperAdminCreateOrganisation' },
   { icon: 'business', label: 'Organisations', caption: 'Schools on the platform' },
-  { icon: 'settings', label: 'App Settings', caption: 'Platform configuration' },
-  { icon: 'security', label: 'Security Events', caption: 'Logins, locks & anomalies' },
-  { icon: 'receipt-long', label: 'Audit Log', caption: 'Who did what, and when' },
+  { icon: 'settings', label: 'App Settings', caption: 'Platform configuration', route: 'Management', mode: 'settings' },
+  { icon: 'security', label: 'Security Events', caption: 'Authentication & API outcomes', route: 'Management', mode: 'events' },
+  { icon: 'manage-accounts', label: 'Accounts & Assignments', caption: 'Manage students and faculty by school', route: 'Management' },
   { icon: 'campaign', label: 'Platform Notices', caption: 'Broadcast to organisations' },
 ];
 
@@ -117,7 +117,7 @@ export const SuperAdminHomeScreen: React.FC<Props> = ({ navigation }) => {
           {[
             { label: 'Organisations', value: String(organisations.length) },
             { label: 'Platform users', value: '—' },
-            { label: 'Security alerts', value: '0' },
+            { label: 'Security alerts', value: '—' },
           ].map((stat) => (
             <View
               key={stat.label}
@@ -154,7 +154,8 @@ export const SuperAdminHomeScreen: React.FC<Props> = ({ navigation }) => {
               key={action.label}
               accessibilityRole="button"
               onPress={() => {
-                if (action.route) navigation.navigate(action.route as never);
+                if (action.route === 'Management') navigation.navigate('Management', { mode: action.mode });
+                else if (action.route) navigation.navigate(action.route as never);
                 else setNotice(`${action.label} arrives in the next milestone.`);
               }}
               activeOpacity={0.85}

@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ApiZodBody, ApiZodQueries } from "../../common/zod-openapi";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthedRequest } from "../auth/jwt.guard";
-import { TeacherRoleGuard } from "../auth/teacher-role.guard";
+import { StaffRoleGuard } from "../admin/staff-role.guard";
 import { StudentRoleGuard } from "../auth/student-role.guard";
 import {
   markAttendanceSchema,
@@ -33,24 +33,25 @@ export class AttendanceController {
   ) {}
 
   @Get("classes")
-  @UseGuards(JwtAuthGuard, TeacherRoleGuard)
+  @UseGuards(JwtAuthGuard, StaffRoleGuard)
   @ApiOperation({ summary: "List classes with student counts for attendance" })
-  classes() {
-    return this.attendance.listClasses();
+  classes(@Req() req: AuthedRequest) {
+    return this.attendance.listClasses(req.user!.sub);
   }
 
   @Get("roster")
-  @UseGuards(JwtAuthGuard, TeacherRoleGuard)
+  @UseGuards(JwtAuthGuard, StaffRoleGuard)
   @ApiOperation({ summary: "Get class roster and attendance status for a date" })
   @ApiZodQueries(rosterQuerySchema)
   roster(
+    @Req() req: AuthedRequest,
     @Query(new ZodValidationPipe(rosterQuerySchema)) query: RosterQuery
   ) {
-    return this.attendance.getClassRoster(query.classId, query.date, query.section);
+    return this.attendance.getClassRoster(req.user!.sub, query.classId, query.date, query.section);
   }
 
   @Post("mark")
-  @UseGuards(JwtAuthGuard, TeacherRoleGuard)
+  @UseGuards(JwtAuthGuard, StaffRoleGuard)
   @ApiOperation({ summary: "Upload morning or afternoon attendance for a class" })
   @ApiZodBody(markAttendanceSchema)
   mark(

@@ -1,6 +1,7 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import bcrypt from "bcrypt";
+import { ManagementService } from "../management/management.service";
 import { randomBytes } from "node:crypto";
 import { newId } from "../../common/ids";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
@@ -23,6 +24,8 @@ type AdminUserRow = {
   role: string;
   passwordHash: string;
   emailVerifiedAt: Date | null;
+  isActive: boolean;
+  tokenVersion: number;
 };
 
 type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
@@ -37,10 +40,10 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
   address: string | null;
 };
 
-const USER_COLUMNS = `"id", "email", "name", "role", "passwordHash", "emailVerifiedAt"`;
+const USER_COLUMNS = `"id", "email", "name", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion"`;
 
 const ADMIN_USER_SELECT = `
-  SELECT u."id", u."email", u."name", u."role", u."emailVerifiedAt",
+  SELECT u."id", u."email", u."name", u."role", u."emailVerifiedAt", u."isActive", u."tokenVersion",
          p."designation", p."phone", p."avatarUrl",
          s."id" AS "schoolId", s."name" AS "schoolName",
          s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address"
@@ -64,19 +67,21 @@ const generateSchoolCode = (): string =>
 export class AdminAuthService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
-    @Inject(ConfigService) private readonly config: ConfigService
+    @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(ManagementService) private readonly management: ManagementService
   ) {}
 
   private fail(message: string, statusCode: number): never {
     throw new HttpException({ error: message }, statusCode);
   }
 
-  private issueAccessToken(user: { id: string; email: string; role: string }): string {
+  private issueAccessToken(user: { id: string; email: string; role: string; tokenVersion: number }): string {
     return signAccessToken(
       {
         sub: user.id,
         email: user.email,
         role: user.role as UserRole,
+        tokenVersion: user.tokenVersion,
       },
       this.config
     );
@@ -124,6 +129,9 @@ export class AdminAuthService {
 
   /** Creates the School + ADMIN user + AdminProfile in one transaction. */
   async signup(input: AdminSignupBody) {
+    if (!(await this.management.settings())?.organisationSignupEnabled) {
+      this.fail("Organisation signup is disabled. Contact the platform administrator.", 403);
+    }
     const email = normalizeEmail(input.email);
 
     const existingUser = await this.db.queryOne<{ id: string }>(
@@ -231,7 +239,7 @@ export class AdminAuthService {
       this.fail("Invalid email or password", 401);
     }
 
-    if (!user.emailVerifiedAt) {
+    if (!user.emailVerifiedAt || user.isActive === false) {
       this.fail("Account not active. Contact your organisation administrator.", 403);
     }
 
@@ -264,7 +272,7 @@ export class AdminAuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt) {
+    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt || user.isActive === false) {
       this.fail("Invalid or expired refresh token", 401);
     }
 

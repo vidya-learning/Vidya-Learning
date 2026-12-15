@@ -14,6 +14,7 @@ import {
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
 import { newId } from "../../common/ids";
+import { AccessService } from "../management/access.service";
 import { clientQuery, DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { doubtsDir, UPLOADS_URL_PREFIX } from "../../common/uploads";
 import type {
@@ -193,7 +194,8 @@ export const assertDoubtPhotoMime = (mimetype: string): string => {
 
 @Injectable()
 export class LearningService {
-  constructor(@Inject(DbService) private readonly db: DbService) {}
+  constructor(@Inject(DbService) private readonly db: DbService,
+    @Inject(AccessService) private readonly access: AccessService) {}
 
   private async activeClassId(userId: string): Promise<string | null> {
     const row = await this.db.queryOne<{ activeClassId: string | null }>(
@@ -650,8 +652,11 @@ export class LearningService {
   /** Faculty/principal activity board: tasks and quizzes created for this school. */
   async listFacultyTasks(staffUserId: string, query: FacultyTaskListQuery) {
     const schoolId = await this.staffSchool(staffUserId);
-    const conditions = [`a."school_id" = $1`, `a."class_id" IS NOT NULL`];
-    const params: unknown[] = [schoolId];
+    const conditions = [`a."school_id" = $1`, `a."class_id" IS NOT NULL`, `(
+      EXISTS (SELECT 1 FROM "User" u WHERE u.id=$2 AND u.role='ADMIN') OR
+      EXISTS (SELECT 1 FROM faculty_assignments f WHERE f.teacher_id=$2 AND f.school_id=$1
+        AND f.class_id=a.class_id AND (a.subject_id IS NULL OR f.subject_id=a.subject_id)))`];
+    const params: unknown[] = [schoolId, staffUserId];
     if (query.status) {
       params.push(query.status);
       conditions.push(`a."status" = $${params.length}`);
@@ -707,6 +712,7 @@ export class LearningService {
     const schoolId = await this.staffSchool(staffUserId);
     const subjectId = input.subjectId ? input.subjectId : null;
     await this.assertClassAndSubject(input.classId, subjectId);
+    await this.access.classAccess(staffUserId, input.classId, subjectId);
 
     const id = newId();
     const row = await this.db.queryOne<{
@@ -764,10 +770,12 @@ export class LearningService {
     const schoolId = await this.staffSchool(staffUserId);
     const existing = await this.findFacultyTask(id, schoolId);
     if (!existing) throw new NotFoundException({ error: "Activity not found" });
+    await this.access.classAccess(staffUserId, existing.classId, existing.subjectId);
 
     const classId = input.classId ? input.classId : existing.classId;
     const subjectId =
       input.subjectId === undefined ? existing.subjectId : input.subjectId || null;
+    await this.access.classAccess(staffUserId, classId, subjectId);
     if (input.classId || input.subjectId !== undefined) {
       await this.assertClassAndSubject(classId, subjectId);
     }
@@ -823,6 +831,9 @@ export class LearningService {
 
   async deleteFacultyTask(staffUserId: string, id: string) {
     const schoolId = await this.staffSchool(staffUserId);
+    const task = await this.findFacultyTask(id, schoolId);
+    if (!task) throw new NotFoundException({ error: "Activity not found" });
+    await this.access.classAccess(staffUserId, task.classId, task.subjectId);
     const result = await this.db.query(
       `DELETE FROM learning_assignments WHERE "id" = $1 AND "school_id" = $2`,
       [id, schoolId]
@@ -836,6 +847,7 @@ export class LearningService {
     const schoolId = await this.staffSchool(staffUserId);
     const task = await this.findFacultyTask(taskId, schoolId);
     if (!task) throw new NotFoundException({ error: "Activity not found" });
+    await this.access.classAccess(staffUserId, task.classId, task.subjectId);
 
     const { rows } = await this.db.query<{
       studentId: string;
@@ -887,6 +899,7 @@ export class LearningService {
     const schoolId = await this.staffSchool(staffUserId);
     const task = await this.findFacultyTask(taskId, schoolId);
     if (!task) throw new NotFoundException({ error: "Activity not found" });
+    await this.access.classAccess(staffUserId, task.classId, task.subjectId);
 
     const submission = await this.db.queryOne<{
       id: string;
