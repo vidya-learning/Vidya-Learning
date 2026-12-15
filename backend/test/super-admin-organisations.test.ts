@@ -1,6 +1,5 @@
-﻿import "reflect-metadata";
+import "reflect-metadata";
 import { describe, expect, it, vi } from "vitest";
-import bcrypt from "bcrypt";
 import { OrganisationsService, buildPrincipalEmail } from "../src/modules/super-admin/organisations.service";
 
 const makeDb = () => ({
@@ -16,14 +15,14 @@ describe("super admin organisations", () => {
     db.tx.mockImplementation(async (fn: (client: any) => Promise<unknown>) => {
       const client = {
         query: vi.fn()
-          .mockResolvedValueOnce({ rows: [{ next: "ORG000007" }] }) // next org code
           .mockResolvedValueOnce({ rows: [] }) // principal email uniqueness
+          .mockResolvedValueOnce({ rows: [{ next: "ORG000007" }] }) // next org code
           .mockResolvedValueOnce({
             rows: [
               {
                 id: "school-1",
                 orgCode: "ORG000007",
-                name: "ZPHS",
+                name: "ZPHS Gajuwaka",
                 udiseCode: "AP-VSP-001",
                 board: "CBSE",
                 principalName: "Rama Rao",
@@ -48,7 +47,8 @@ describe("super admin organisations", () => {
 
     const service = new OrganisationsService(db as never);
     const result = await service.create({
-      schoolName: "ZPHS",
+      schoolName: "ZPHS Gajuwaka",
+      shortName: "zphs",
       principalName: "Rama Rao",
       schoolCode: "AP-VSP-001",
       board: "CBSE",
@@ -63,7 +63,7 @@ describe("super admin organisations", () => {
 
     expect(result.organisation).toMatchObject({
       orgCode: "ORG000007",
-      schoolName: "ZPHS",
+      schoolName: "ZPHS Gajuwaka",
       schoolCode: "AP-VSP-001",
       board: "CBSE",
       principalName: "Rama Rao",
@@ -77,19 +77,12 @@ describe("super admin organisations", () => {
     expect(result.principalAccount.schoolId).toBe(result.organisation.id);
     expect(result.principalAccount.userId).toEqual(expect.any(String));
     expect(result.principalAccount.temporaryPassword.length).toBeGreaterThanOrEqual(10);
-
-    const client = (db.tx.mock.calls[0][0] as any);
-    // tx was used
     expect(db.tx).toHaveBeenCalledTimes(1);
-    // inspect insert calls on the tx client
-    const calls = (db.tx.mock.results[0].value as any);
-    // verify via the mock client captured by implementation
-    // (we can't access inner client directly here, but creation succeeded and returned expected creds)
   });
 
-  it("builds principal email using <=8 char school slug", () => {
-    expect(buildPrincipalEmail("ZPHS")).toBe("principal@zphs.org");
-    expect(buildPrincipalEmail("St. Mary's International")).toBe("principal@stmarysi.org");
+  it("builds principal email using <=8 char short name", () => {
+    expect(buildPrincipalEmail("zphs")).toBe("principal@zphs.org");
+    expect(buildPrincipalEmail("StMarysX")).toBe("principal@stmarysx.org");
   });
 
   it("rejects a duplicate school code", async () => {
@@ -98,14 +91,33 @@ describe("super admin organisations", () => {
     const service = new OrganisationsService(db as never);
     await expect(
       service.create({
-        schoolName: "Dup",
+        schoolName: "Dup School",
+        shortName: "dup",
         principalName: "P",
         schoolCode: "AP-VSP-001",
         board: "CBSE",
         district: "D",
         state: "S",
+        mandal: "M",
+        address: "Addr 1",
+        pincode: "530001",
+        contactEmail: "a@b.com",
+        contactPhone: "9876543210",
       } as any)
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("suggests an available short name based on school name", async () => {
+    const db = makeDb();
+    db.queryOne
+      .mockResolvedValueOnce({ id: "taken" }) // first suggestion taken
+      .mockResolvedValueOnce(null); // second free
+    const service = new OrganisationsService(db as never);
+    const res = await service.suggestShortName("ZP High School");
+    expect(res.available).toBe(true);
+    expect(res.principalEmail).toBe(`principal@${res.shortName}.org`);
+    expect(res.shortName.length).toBeLessThanOrEqual(8);
+    expect(res.shortName).not.toBe("zphighsc"); // first was taken
   });
 
   it("lists organisations newest first", async () => {

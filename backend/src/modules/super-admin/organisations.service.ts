@@ -28,19 +28,20 @@ type SchoolRow = {
 
 const COLUMNS = `"id","orgCode","name","udiseCode","board","principalName","contactEmail","contactPhone","district","mandal","address","state","pincode","isActive","createdAt","updatedAt"`;
 
-const generateSchoolCode = (): string =>
-  `VIDYA-${randomBytes(3).toString("hex").toUpperCase()}`;
+const normalizeSchoolCode = (value: string): string =>
+  value.trim().toUpperCase();
 
-const schoolSlug = (name: string): string => {
-  const slug = name
+export const normalizeShortName = (value: string): string =>
+  value
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
     .slice(0, 8);
-  return slug || "school";
-};
 
-export const buildPrincipalEmail = (schoolName: string): string =>
-  `principal@${schoolSlug(schoolName)}.org`;
+export const buildPrincipalEmail = (shortName: string): string =>
+  `principal@${normalizeShortName(shortName)}.org`;
+
+const isValidShortName = (value: string): boolean =>
+  /^[a-z0-9]{2,8}$/.test(value);
 
 /** Strong temporary password shown once to the Super Admin. */
 export const generateTemporaryPassword = (): string => {
@@ -98,24 +99,20 @@ export const toOrganisationDto = (s: SchoolRow) => ({
   updatedAt: s.updatedAt,
 });
 
-const resolvePrincipalEmail = async (
-  client: { query: <T>(sql: string, params?: unknown[]) => Promise<{ rows: T[] }> },
-  schoolName: string
-): Promise<string> => {
-  const base = schoolSlug(schoolName);
-  for (let i = 0; i < 100; i++) {
-    const suffix = i === 0 ? "" : String(i);
-    // keep the school-name part <= 8 chars total
-    const local = suffix ? `${base.slice(0, Math.max(1, 8 - suffix.length))}${suffix}` : base;
-    const email = `principal@${local}.org`;
-    const { rows } = await client.query<{ id: string }>(
-      `SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`,
-      [email]
-    );
-    if (rows.length === 0) return email;
-  }
-  // extremely unlikely fallback
-  return `principal@${base.slice(0, 4)}${randomBytes(2).toString("hex")}.org`;
+type DbClient = { query: <T>(sql: string, params?: unknown[]) => Promise<{ rows: T[] }> };
+
+const emailExists = async (client: DbClient, email: string): Promise<boolean> => {
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`,
+    [email]
+  );
+  return rows.length > 0;
+};
+
+const suggestFromName = (schoolName: string): string => {
+  const base = normalizeShortName(schoolName);
+  if (base.length >= 2) return base.slice(0, 8);
+  return "school";
 };
 
 /**
@@ -137,8 +134,46 @@ export class OrganisationsService {
     return { organisations: rows.map(toOrganisationDto) };
   }
 
+  async suggestShortName(schoolName: string) {
+    const base = suggestFromName(schoolName);
+    const candidates: string[] = [];
+    const push = (value: string) => {
+      if (isValidShortName(value) && !candidates.includes(value)) candidates.push(value);
+    };
+
+    push(base);
+    for (let i = 1; i <= 99 && candidates.length < 6; i++) {
+      const suffix = String(i);
+      push(`${base.slice(0, Math.max(2, 8 - suffix.length))}${suffix}`);
+    }
+
+    for (const candidate of candidates) {
+      const email = buildPrincipalEmail(candidate);
+      const exists = await this.db.queryOne<{ id: string }>(
+        `SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`,
+        [email]
+      );
+      if (!exists) {
+        return { shortName: candidate, principalEmail: email, available: true };
+      }
+    }
+
+    const fallback = `${base.slice(0, 6)}${randomBytes(1).toString("hex").slice(0, 2)}`.slice(0, 8);
+    return { shortName: fallback, principalEmail: buildPrincipalEmail(fallback), available: true };
+  }
+
   async create(input: CreateOrganisationInput) {
-    const schoolCode = input.schoolCode?.trim() || generateSchoolCode();
+    const schoolCode = normalizeSchoolCode(input.schoolCode);
+    const shortName = normalizeShortName(input.shortName);
+    if (!isValidShortName(shortName)) {
+      this.fail("Short name must be 2-8 characters (letters/numbers only).", 400);
+    }
+
+    const board = input.board === "OTHER" ? (input.customBoard?.trim() || "") : input.board;
+    if (input.board === "OTHER" && !board) {
+      this.fail("Board name is required when board is Other.", 400);
+    }
+
     const existing = await this.db.queryOne<{ id: string }>(
       `SELECT "id" FROM "School" WHERE LOWER("udiseCode") = LOWER($1)`,
       [schoolCode]
@@ -152,11 +187,15 @@ export class OrganisationsService {
     const profileId = newId();
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
+    const principalEmail = buildPrincipalEmail(shortName);
 
     try {
       const result = await this.db.tx(async (client) => {
+        if (await emailExists(client, principalEmail)) {
+          this.fail(`Organisation user id ${principalEmail} is already taken. Choose a different short name.`, 409);
+        }
+
         const orgCode = await nextOrgCode(client);
-        const principalEmail = await resolvePrincipalEmail(client, input.schoolName);
 
         const schoolResult = await client.query<SchoolRow>(
           `INSERT INTO "School"
@@ -171,15 +210,15 @@ export class OrganisationsService {
             orgCode,
             input.schoolName.trim(),
             schoolCode,
-            input.board,
+            board,
             input.principalName.trim(),
-            emptyToNull(input.contactEmail),
-            emptyToNull(input.contactPhone),
+            input.contactEmail.trim().toLowerCase(),
+            input.contactPhone.trim(),
             input.district.trim(),
-            emptyToNull(input.mandal),
-            emptyToNull(input.address),
+            input.mandal.trim(),
+            input.address.trim(),
             input.state.trim(),
-            emptyToNull(input.pincode),
+            input.pincode.trim(),
           ]
         );
 
@@ -194,13 +233,7 @@ export class OrganisationsService {
           `INSERT INTO "AdminProfile"
              ("id","userId","schoolId","designation","phone","createdAt","updatedAt")
            VALUES ($1,$2,$3,$4,$5,(NOW() AT TIME ZONE 'UTC'), (NOW() AT TIME ZONE 'UTC'))`,
-          [
-            profileId,
-            principalUserId,
-            schoolId,
-            "Principal",
-            emptyToNull(input.contactPhone),
-          ]
+          [profileId, principalUserId, schoolId, "Principal", input.contactPhone.trim()]
         );
 
         return { school: schoolResult.rows[0], principalEmail };
@@ -229,7 +262,7 @@ export class OrganisationsService {
           this.fail("Could not generate a unique organisation code. Please retry.", 409);
         }
         if (conflict.constraint === "User_email_key") {
-          this.fail("Could not generate a unique organisation user id. Please retry.", 409);
+          this.fail("This organisation user id is already taken. Choose a different short name.", 409);
         }
       }
       throw error;

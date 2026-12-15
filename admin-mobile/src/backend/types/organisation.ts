@@ -1,4 +1,4 @@
-﻿export type BoardCode =
+export type BoardCode =
   | "CBSE"
   | "ICSE"
   | "AP_STATE_BOARD"
@@ -50,16 +50,18 @@ export interface PrincipalAccount {
 
 export interface CreateOrganisationInput {
   schoolName: string;
+  shortName: string;
   principalName: string;
-  schoolCode?: string;
+  schoolCode: string;
   board: BoardCode;
+  customBoard?: string;
   district: string;
   state: string;
-  mandal?: string;
-  address?: string;
-  pincode?: string;
-  contactEmail?: string;
-  contactPhone?: string;
+  mandal: string;
+  address: string;
+  pincode: string;
+  contactEmail: string;
+  contactPhone: string;
 }
 
 export interface CreateOrganisationResponse {
@@ -69,4 +71,10 @@ export interface CreateOrganisationResponse {
 
 export interface ListOrganisationsResponse {
   organisations: Organisation[];
+}
+
+export interface SuggestShortNameResponse {
+  shortName: string;
+  principalEmail: string;
+  available: boolean;
 }

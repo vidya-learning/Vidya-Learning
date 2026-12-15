@@ -5,6 +5,7 @@ import {
   HttpCode,
   Inject,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -15,7 +16,9 @@ import { SuperAdminRoleGuard } from "./super-admin-role.guard";
 import { OrganisationsService } from "./organisations.service";
 import {
   createOrganisationSchema,
+  suggestShortNameQuerySchema,
   type CreateOrganisationInput,
+  type SuggestShortNameQuery,
 } from "./dto/organisation.schemas";
 
 /**
@@ -41,13 +44,26 @@ export class OrganisationsController {
     return this.organisations.list();
   }
 
+  @Get("suggest-short-name")
+  @ApiOperation({
+    summary: "Suggest organisation short name",
+    description:
+      "Suggests an available short name (max 8 chars) for the principal login id principal@<short>.org.",
+  })
+  suggestShortName(
+    @Query(new ZodValidationPipe(suggestShortNameQuerySchema))
+    query: SuggestShortNameQuery
+  ) {
+    return this.organisations.suggestShortName(query.schoolName);
+  }
+
   @Post()
   @HttpCode(201)
   @ApiOperation({
     summary: "Create an organisation",
     description:
-      "Creates a school/organisation record and assigns an internal org code (ORG000001). " +
-      "Does not create a principal login; the principal is provisioned separately.",
+      "Creates a school/organisation record, assigns an internal org code (ORG000001), " +
+      "and provisions the principal ADMIN login (principal@<short>.org) with a temporary password.",
   })
   @ApiZodBody(createOrganisationSchema)
   create(
