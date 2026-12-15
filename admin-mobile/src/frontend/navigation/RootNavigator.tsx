@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
@@ -13,6 +13,7 @@ import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
 import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
+import { SuperAdminCreateOrganisationScreen } from '../screens/SuperAdminCreateOrganisationScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -38,11 +39,17 @@ export const RootNavigator: React.FC = () => {
       {loading ? (
         <Stack.Screen name="Loading" component={LoadingScreen} options={{ animation: 'none' }} />
       ) : superAdmin.isAuthenticated ? (
-        <Stack.Screen
-          name="SuperAdminHome"
-          component={SuperAdminHomeScreen}
-          options={{ animation: 'fade' }}
-        />
+        <Stack.Group>
+          <Stack.Screen
+            name="SuperAdminHome"
+            component={SuperAdminHomeScreen}
+            options={{ animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="SuperAdminCreateOrganisation"
+            component={SuperAdminCreateOrganisationScreen}
+          />
+        </Stack.Group>
       ) : !admin.isAuthenticated ? (
         <Stack.Group>
           <Stack.Screen name="Login" component={AdminLoginScreen} options={{ animation: 'none' }} />

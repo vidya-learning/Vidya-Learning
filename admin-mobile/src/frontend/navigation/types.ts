@@ -1,4 +1,4 @@
-export type RootStackParamList = {
+﻿export type RootStackParamList = {
   Loading: undefined;
   Login: undefined;
   Signup: undefined;
@@ -7,4 +7,5 @@ export type RootStackParamList = {
   EditProfile: undefined;
   SuperAdminLogin: undefined;
   SuperAdminHome: undefined;
+  SuperAdminCreateOrganisation: undefined;
 };
