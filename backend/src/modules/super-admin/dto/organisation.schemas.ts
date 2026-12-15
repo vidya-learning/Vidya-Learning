@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 
 /** Boards an organisation can be affiliated to (extensible). */
 export const BOARD_VALUES = [

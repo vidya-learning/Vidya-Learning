@@ -1,4 +1,4 @@
-﻿import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import bcrypt from "bcrypt";
 import { randomBytes } from "node:crypto";
 import { newId } from "../../common/ids";
