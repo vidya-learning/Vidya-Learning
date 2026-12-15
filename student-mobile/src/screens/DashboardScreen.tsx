@@ -193,6 +193,23 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
         </TouchableOpacity>
 
+        <TouchableOpacity
+          className="rounded-[22px] bg-white border border-border p-4 flex-row items-center gap-3"
+          onPress={() => navigation.navigate('Results')}
+          activeOpacity={0.88}
+        >
+          <View className="w-11 h-11 rounded-xl bg-palePeach items-center justify-center">
+            <MaterialIcons name="grading" size={23} color={Colors.primary} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-manrope-extrabold text-sm text-textPrimary">My Results</Text>
+            <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+              Subject-wise marks, grades and exam report cards
+            </Text>
+          </View>
+          <MaterialIcons name="arrow-forward" size={17} color={Colors.primary} />
+        </TouchableOpacity>
+
         {/* Curriculum Overview / Stats Grid - Dynamic to Enrolled Class */}
         <View className="flex-row items-center justify-between">
           <View>

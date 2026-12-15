@@ -30,3 +30,19 @@ export const createDoubtSchema = z.object({
   escalate: z.boolean().optional().default(false),
 });
 export type CreateDoubtInput = z.infer<typeof createDoubtSchema>;
+
+/** Faculty inbox: optional status filter for the school doubt queue. */
+export const facultyDoubtListQuerySchema = z.object({
+  status: z.enum(DOUBT_STATUSES).optional(),
+});
+export type FacultyDoubtListQuery = z.infer<typeof facultyDoubtListQuerySchema>;
+
+export const answerDoubtSchema = z.object({
+  answer: z
+    .string()
+    .trim()
+    .min(2, "Write a short answer for the student")
+    .max(5000),
+  resolve: z.boolean().optional().default(false),
+});
+export type AnswerDoubtInput = z.infer<typeof answerDoubtSchema>;

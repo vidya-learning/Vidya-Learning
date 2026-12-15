@@ -1,0 +1,262 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 1080px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 28px 32px;
+  border-radius: 24px;
+  border: 1.5px solid #ebd5c8;
+  background: linear-gradient(135deg, #fdf5f0 0%, #fffcf9 55%, #ffffff 100%);
+}
+
+.heroContent {
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  background: var(--pale-peach);
+  border: 1px solid rgba(185, 93, 63, 0.2);
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.heroSubtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.scoreCard {
+  min-width: 200px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: var(--primary-dark, #3d2016);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 18px 34px rgba(61, 32, 22, 0.18);
+}
+
+.scoreLabel {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f3d9cc;
+}
+
+.scoreValue {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.scoreGrade {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8e6dc;
+}
+
+.scoreMeta {
+  font-size: 11.5px;
+  color: #e8c9ba;
+}
+
+.errorBanner {
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 44px 24px;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft, #fbf8f6);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.emptyState h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.emptyState p {
+  margin: 0;
+  font-size: 13px;
+  max-width: 420px;
+}
+
+.examList {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.examCard {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: #fff;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 10px 24px rgba(35, 22, 16, 0.04);
+}
+
+.examHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.examTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.examMeta {
+  margin: 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.examScore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.examScore strong {
+  font-size: 22px;
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.examScore span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.subjectList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.subjectRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-soft, #fbf8f6);
+}
+
+.subjectInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.subjectInfo strong {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.subjectInfo span {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.subjectMarks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.subjectMarks strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.subjectMarks span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding: 22px;
+  }
+
+  .scoreCard {
+    width: 100%;
+  }
+}

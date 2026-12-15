@@ -19,14 +19,15 @@ const TEACHING_TOOLS: {
   icon: IconName;
   title: string;
   description: string;
-  route?: 'Attendance';
+  route?: 'Attendance' | 'Announcements' | 'Doubts';
 }[] = [
   { icon: 'event-available', title: 'Attendance', description: 'Mark morning & afternoon attendance', route: 'Attendance' },
+  { icon: 'campaign', title: 'Announcements', description: 'Share notices with your classes', route: 'Announcements' },
+  { icon: 'forum', title: 'Student Doubts', description: 'Respond to student questions', route: 'Doubts' },
   { icon: 'groups', title: 'My Classes', description: 'View your assigned classes' },
   { icon: 'assignment', title: 'Assignments', description: 'Create and review assignments' },
   { icon: 'menu-book', title: 'Study Materials', description: 'Share learning resources' },
   { icon: 'bar-chart', title: 'Student Progress', description: 'Review learning progress' },
-  { icon: 'forum', title: 'Student Doubts', description: 'Respond to student questions' },
 ];
 
 const MetricCard: React.FC<{ icon: IconName; label: string }> = ({ icon, label }) => (

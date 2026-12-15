@@ -19,11 +19,14 @@ const QUICK_ACTIONS: {
   label: string;
   caption: string;
   role?: 'STUDENT' | 'TEACHER';
+  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance';
 }[] = [
   { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
   { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
-  { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks' },
-  { icon: 'campaign', label: 'Announcements', caption: 'Notify the school' },
+  { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks', screen: 'Results' },
+  { icon: 'campaign', label: 'Announcements', caption: 'Notify the school', screen: 'Announcements' },
+  { icon: 'forum', label: 'Doubts', caption: 'Answer student questions', screen: 'Doubts' },
+  { icon: 'fact-check', label: 'Attendance', caption: 'Mark daily attendance', screen: 'Attendance' },
 ];
 
 export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList, 'Home'>> = ({ navigation }) => {
@@ -129,8 +132,11 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
             <TouchableOpacity
               key={action.label}
               accessibilityRole="button"
-              disabled={!action.role || !school}
-              onPress={() => action.role && navigation.navigate('AddAccount', { role: action.role })}
+              disabled={(!action.role && !action.screen) || !school}
+              onPress={() => {
+                if (action.role) navigation.navigate('AddAccount', { role: action.role });
+                else if (action.screen) navigation.navigate(action.screen);
+              }}
               className="rounded-2xl border border-border bg-white px-4 py-4"
               style={{ width: '48%', flexGrow: 1 }}
             >
@@ -139,7 +145,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
               </View>
               <Text className="font-manrope-bold text-sm text-textPrimary">{action.label}</Text>
               <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5 leading-4">
-                {action.role ? action.caption : 'Coming soon'}
+                {action.role || action.screen ? action.caption : 'Coming soon'}
               </Text>
             </TouchableOpacity>
           ))}

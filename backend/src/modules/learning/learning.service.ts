@@ -6,6 +6,7 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -16,9 +17,11 @@ import { newId } from "../../common/ids";
 import { clientQuery, DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { doubtsDir, UPLOADS_URL_PREFIX } from "../../common/uploads";
 import type {
+  AnswerDoubtInput,
   AssignmentStatus,
   CreateDoubtInput,
   DoubtStatus,
+  FacultyDoubtListQuery,
   RecordSessionInput,
 } from "./dto/learning.schemas";
 
@@ -380,6 +383,113 @@ export class LearningService {
     );
     if (!row) throw new NotFoundException({ error: "Doubt not found or already resolved" });
     return { doubt: toDoubtDto(row) };
+  }
+
+  /** School id for a faculty/admin actor; super admins have no school scope. */
+  private async staffSchool(staffUserId: string): Promise<string> {
+    const row = await this.db.queryOne<{ role: string; schoolId: string | null }>(
+      `SELECT u."role", p."schoolId"
+         FROM "User" u
+         LEFT JOIN "AdminProfile" p ON p."userId" = u."id"
+        WHERE u."id" = $1`,
+      [staffUserId]
+    );
+    if (!row || !["ADMIN", "TEACHER", "SUPER_ADMIN"].includes(row.role)) {
+      throw new ForbiddenException({ error: "Staff access required" });
+    }
+    if (!row.schoolId) {
+      throw new ForbiddenException({
+        error: "Link your account to an organisation before reviewing doubts.",
+      });
+    }
+    return row.schoolId;
+  }
+
+  /** Faculty inbox: doubts raised by students in the same organisation. */
+  async listSchoolDoubts(staffUserId: string, query: FacultyDoubtListQuery) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const statusClause = query.status ? `AND d."status" = $2` : "";
+    const params: unknown[] = [schoolId];
+    if (query.status) params.push(query.status);
+
+    const { rows } = await this.db.query<DoubtRow>(
+      `SELECT ${DOUBT_COLUMNS},
+              u."name" AS "studentName", u."email" AS "studentEmail",
+              s."name" AS "subjectName"
+         FROM learning_doubts d
+         JOIN "User" u ON u."id" = d."user_id"
+         JOIN "StudentProfile" sp ON sp."userId" = d."user_id"
+         LEFT JOIN "Subject" s ON s."id" = d."subject_id"
+        WHERE sp."schoolId" = $1 ${statusClause}
+        ORDER BY CASE WHEN d."status" IN ('open', 'escalated') THEN 0 ELSE 1 END,
+                 d."created_at" DESC
+        LIMIT 200`,
+      params
+    );
+    return rows.map(toDoubtDto);
+  }
+
+  /** Faculty answer: stores the reply and notifies the student. */
+  async answerDoubt(staffUserId: string, id: string, input: AnswerDoubtInput) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const existing = await this.db.queryOne<DoubtRow>(
+      `SELECT ${DOUBT_COLUMNS},
+              u."name" AS "studentName", u."email" AS "studentEmail",
+              s."name" AS "subjectName"
+         FROM learning_doubts d
+         JOIN "User" u ON u."id" = d."user_id"
+         JOIN "StudentProfile" sp ON sp."userId" = d."user_id"
+         LEFT JOIN "Subject" s ON s."id" = d."subject_id"
+        WHERE d."id" = $1 AND sp."schoolId" = $2`,
+      [id, schoolId]
+    );
+    if (!existing) throw new NotFoundException({ error: "Doubt not found" });
+
+    const row = await this.db.queryOne<DoubtRow>(
+      `UPDATE learning_doubts
+          SET "teacher_note" = $2,
+              "status" = $3,
+              "answered_at" = ${SQL_NOW_UTC},
+              "updated_at" = ${SQL_NOW_UTC}
+        WHERE "id" = $1
+        RETURNING ${DOUBT_RETURN_COLUMNS}`,
+      [id, input.answer, input.resolve ? "resolved" : "answered"]
+    );
+    if (!row) throw new NotFoundException({ error: "Doubt not found" });
+
+    const questionPreview =
+      existing.question.length <= 120
+        ? existing.question
+        : `${existing.question.slice(0, 117).trimEnd()}…`;
+    await this.db.query(
+      `INSERT INTO "Notification"
+         ("id", "userId", "title", "message", "detailedBody", "type", "icon",
+          "actionRoute", "actionLabel", "readAt")
+       VALUES ($1, $2, $3, $4, $5, 'announcement'::"NotificationType",
+               'question-answer', 'LearningHub', 'View answer', NULL)
+       ON CONFLICT ("id") DO UPDATE SET
+         "title" = EXCLUDED."title",
+         "message" = EXCLUDED."message",
+         "detailedBody" = EXCLUDED."detailedBody",
+         "readAt" = NULL,
+         "createdAt" = ${SQL_NOW_UTC}`,
+      [
+        `doubt-${id}`,
+        existing.userId,
+        "Your teacher answered a doubt",
+        questionPreview,
+        input.answer,
+      ]
+    );
+
+    return {
+      doubt: toDoubtDto({
+        ...row,
+        studentName: existing.studentName,
+        studentEmail: existing.studentEmail,
+        subjectName: existing.subjectName,
+      }),
+    };
   }
 
   async listTasks(userId: string) {

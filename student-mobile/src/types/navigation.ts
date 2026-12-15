@@ -23,4 +23,5 @@ export type RootStackParamList = {
   NotificationDetail: { notificationId: string };
   ContactUs: undefined;
   Attendance: undefined;
+  Results: undefined;
 };

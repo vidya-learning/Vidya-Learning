@@ -15,6 +15,15 @@ import type {
   MarkAttendanceInput,
   MarkAttendanceResponse,
 } from '../types/attendance';
+import type {
+  Announcement,
+  CreateAnnouncementInput,
+  CreateExamResultInput,
+  ExamResult,
+  FacultyDoubt,
+  ResultStudent,
+  ResultSubject,
+} from '../types/academics';
 
 export const ADMIN_TOKEN_KEY = '@vidya_admin_auth_token';
 export const ADMIN_REFRESH_TOKEN_KEY = '@vidya_admin_refresh_token';
@@ -285,6 +294,66 @@ export const staffApi = {
   },
   updateProfile: async (input: UpdateStaffProfileInput): Promise<UpdateStaffProfileResponse> => {
     const res = await api.patch<UpdateStaffProfileResponse>('/api/v1/admin/profile', input);
+    return res.data;
+  },
+};
+
+export const announcementsApi = {
+  list: async (): Promise<Announcement[]> => {
+    const res = await api.get<Announcement[]>('/api/v1/admin/announcements');
+    return res.data;
+  },
+  create: async (input: CreateAnnouncementInput): Promise<{ announcement: Announcement; notificationsSent: number }> => {
+    const res = await api.post('/api/v1/admin/announcements', input);
+    return res.data;
+  },
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/api/v1/admin/announcements/${id}`);
+  },
+};
+
+export const resultsApi = {
+  students: async (): Promise<ResultStudent[]> => {
+    const res = await api.get<ResultStudent[]>('/api/v1/admin/results/students');
+    return res.data;
+  },
+  subjects: async (classId?: string): Promise<ResultSubject[]> => {
+    const res = await api.get<ResultSubject[]>('/api/v1/admin/results/subjects', {
+      params: classId ? { classId } : undefined,
+    });
+    return res.data;
+  },
+  list: async (examTitle?: string): Promise<ExamResult[]> => {
+    const res = await api.get<ExamResult[]>('/api/v1/admin/results', {
+      params: examTitle ? { examTitle } : undefined,
+    });
+    return res.data;
+  },
+  create: async (input: CreateExamResultInput): Promise<{ result: ExamResult }> => {
+    const res = await api.post('/api/v1/admin/results', input);
+    return res.data;
+  },
+  publish: async (examTitle: string, classId?: string): Promise<{ success: boolean; publishedCount: number }> => {
+    const res = await api.post('/api/v1/admin/results/publish', {
+      examTitle,
+      ...(classId ? { classId } : {}),
+    });
+    return res.data;
+  },
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/api/v1/admin/results/${id}`);
+  },
+};
+
+export const doubtsApi = {
+  list: async (status?: string): Promise<FacultyDoubt[]> => {
+    const res = await api.get<FacultyDoubt[]>('/api/v1/faculty/doubts', {
+      params: status ? { status } : undefined,
+    });
+    return res.data;
+  },
+  answer: async (id: string, answer: string, resolve = false): Promise<{ doubt: FacultyDoubt }> => {
+    const res = await api.post(`/api/v1/faculty/doubts/${id}/answer`, { answer, resolve });
     return res.data;
   },
 };

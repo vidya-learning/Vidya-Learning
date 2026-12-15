@@ -16,6 +16,9 @@ import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
 import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
 import { SuperAdminCreateOrganisationScreen } from '../screens/SuperAdminCreateOrganisationScreen';
 import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
+import { AnnouncementsScreen } from '../screens/AnnouncementsScreen';
+import { ResultsScreen } from '../screens/ResultsScreen';
+import { DoubtsScreen } from '../screens/DoubtsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -71,7 +74,10 @@ export const RootNavigator: React.FC = () => {
           />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-          {isTeacher ? <Stack.Screen name="Attendance" component={AttendanceUploadScreen} /> : null}
+          <Stack.Screen name="Attendance" component={AttendanceUploadScreen} />
+          <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
+          <Stack.Screen name="Doubts" component={DoubtsScreen} />
+          {!isTeacher ? <Stack.Screen name="Results" component={ResultsScreen} /> : null}
         </Stack.Group>
       )}
     </Stack.Navigator>

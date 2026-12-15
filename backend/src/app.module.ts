@@ -5,12 +5,14 @@ import { DbModule } from "./db/db.module";
 import { loadRootEnv, rootEnvFilePaths } from "./config/env";
 import { MailerModule } from "./mailer/mailer.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { AnnouncementsModule } from "./modules/announcements/announcements.module";
 import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
 import { AttendanceModule } from "./modules/attendance/attendance.module";
 import { CurriculumModule } from "./modules/curriculum/curriculum.module";
 import { HealthModule } from "./modules/health/health.module";
 import { LearningModule } from "./modules/learning/learning.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { ResultsModule } from "./modules/results/results.module";
 import { SchoolsModule } from "./modules/schools/schools.module";
 import { StudentsModule } from "./modules/students/students.module";
 import { StudyMaterialsModule } from "./modules/study-materials/study-materials.module";
@@ -45,6 +47,8 @@ loadRootEnv();
     SupportModule,
     StudyMaterialsModule,
     AttendanceModule,
+    AnnouncementsModule,
+    ResultsModule,
   ],
 })
 export class AppModule {}

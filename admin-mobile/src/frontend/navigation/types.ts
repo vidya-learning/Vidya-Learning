@@ -9,4 +9,7 @@ export type RootStackParamList = {
   SuperAdminHome: undefined;
   SuperAdminCreateOrganisation: undefined;
   Attendance: undefined;
+  Announcements: undefined;
+  Results: undefined;
+  Doubts: undefined;
 };

@@ -25,6 +25,7 @@ import { NotificationDetailScreen } from '../screens/NotificationDetailScreen';
 import { StudentOnboardingScreen } from '../screens/StudentOnboardingScreen';
 import { ContactUsScreen } from '../screens/ContactUsScreen';
 import { AttendanceScreen } from '../screens/AttendanceScreen';
+import { ResultsScreen } from '../screens/ResultsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -102,6 +103,7 @@ export const RootNavigator: React.FC = () => {
             {/* Support & Contact Us */}
             <Stack.Screen name="ContactUs" component={ContactUsScreen} />
             <Stack.Screen name="Attendance" component={AttendanceScreen} />
+            <Stack.Screen name="Results" component={ResultsScreen} />
           </Stack.Group>
         )}
       </Stack.Navigator>
