@@ -15,9 +15,14 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
-const TEACHING_TOOLS: { icon: IconName; title: string; description: string }[] = [
+const TEACHING_TOOLS: {
+  icon: IconName;
+  title: string;
+  description: string;
+  route?: 'Attendance';
+}[] = [
+  { icon: 'event-available', title: 'Attendance', description: 'Mark morning & afternoon attendance', route: 'Attendance' },
   { icon: 'groups', title: 'My Classes', description: 'View your assigned classes' },
-  { icon: 'event-available', title: 'Attendance', description: 'Track student attendance' },
   { icon: 'assignment', title: 'Assignments', description: 'Create and review assignments' },
   { icon: 'menu-book', title: 'Study Materials', description: 'Share learning resources' },
   { icon: 'bar-chart', title: 'Student Progress', description: 'Review learning progress' },
@@ -102,6 +107,26 @@ export const TeacherHomeScreen: React.FC<Props> = ({ navigation }) => {
           ) : null}
         </View>
 
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('Attendance')}
+          activeOpacity={0.85}
+          className="rounded-2xl border border-primary/30 bg-palePeach p-4 mb-6 flex-row items-center justify-between"
+        >
+          <View className="flex-row items-center flex-1 pr-3" style={{ gap: 12 }}>
+            <View className="w-11 h-11 rounded-xl bg-white items-center justify-center">
+              <MaterialIcons name="fact-check" size={22} color={Colors.primary} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-manrope-bold text-sm text-textPrimary">Mark Class Attendance</Text>
+              <Text className="font-manrope-medium text-xs text-textSecondary mt-0.5">
+                Morning 1st period & afternoon 1st period
+              </Text>
+            </View>
+          </View>
+          <MaterialIcons name="chevron-right" size={22} color={Colors.primary} />
+        </TouchableOpacity>
+
         <View className="flex-row items-center justify-between mb-3">
           <Text className="font-manrope-bold text-base text-textPrimary">Your Overview</Text>
           <Text className="font-manrope-medium text-[10px] text-textMuted">Live data coming later</Text>
@@ -121,8 +146,12 @@ export const TeacherHomeScreen: React.FC<Props> = ({ navigation }) => {
         </View>
         <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
           {TEACHING_TOOLS.map((tool) => (
-            <View
+            <TouchableOpacity
               key={tool.title}
+              accessibilityRole="button"
+              disabled={!tool.route}
+              onPress={() => tool.route && navigation.navigate(tool.route)}
+              activeOpacity={0.85}
               className="rounded-2xl border border-border bg-white p-4"
               style={{ width: '48%', flexGrow: 1, minHeight: 126 }}
             >
@@ -133,10 +162,20 @@ export const TeacherHomeScreen: React.FC<Props> = ({ navigation }) => {
               <Text className="font-manrope-medium text-[10px] text-textSecondary mt-1 leading-4">
                 {tool.description}
               </Text>
-              <View className="self-start rounded-md bg-surfaceSoft px-2 py-1 mt-2">
-                <Text className="font-manrope-bold text-[9px] text-textMuted">COMING SOON</Text>
+              <View
+                className={`self-start rounded-md px-2 py-1 mt-2 ${
+                  tool.route ? 'bg-successBg' : 'bg-surfaceSoft'
+                }`}
+              >
+                <Text
+                  className={`font-manrope-bold text-[9px] ${
+                    tool.route ? 'text-success' : 'text-textMuted'
+                  }`}
+                >
+                  {tool.route ? 'OPEN' : 'COMING SOON'}
+                </Text>
               </View>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 

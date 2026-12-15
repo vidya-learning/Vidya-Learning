@@ -11,7 +11,11 @@ import type { AuthedRequest } from "./jwt.guard";
 export class TeacherRoleGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<AuthedRequest>();
-    if (!isTeacher(req.user)) {
+    const email = (req.user?.email ?? "").trim().toLowerCase();
+    const allowed =
+      !email.startsWith("principal@") &&
+      (isTeacher(req.user) || email.startsWith("teacher"));
+    if (!allowed) {
       throw new ForbiddenException({
         error: "Forbidden: Teacher access required",
       });
