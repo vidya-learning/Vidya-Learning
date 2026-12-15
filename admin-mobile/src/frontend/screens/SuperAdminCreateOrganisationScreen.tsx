@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -77,6 +77,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   const [suggesting, setSuggesting] = useState(false);
   const [shortNameEdited, setShortNameEdited] = useState(false);
   const suggestSeq = useRef(0);
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const set = (key: keyof FormState) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -85,15 +86,19 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   };
 
   // Recommend an available short name from the school name (checks DB). User can still edit it.
-  useEffect(() => {
+  const onSchoolNameChange = (value: string) => {
+    set('schoolName')(value);
     if (shortNameEdited) return;
-    const name = form.schoolName.trim();
+
+    if (suggestTimer.current) clearTimeout(suggestTimer.current);
+    const name = value.trim();
     if (name.length < 2) {
       setForm((prev) => (prev.shortName ? { ...prev, shortName: '' } : prev));
       return;
     }
+
     const seq = ++suggestSeq.current;
-    const timer = setTimeout(async () => {
+    suggestTimer.current = setTimeout(async () => {
       setSuggesting(true);
       try {
         const res = await superAdminOrgsApi.suggestShortName(name);
@@ -105,8 +110,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
         if (seq === suggestSeq.current) setSuggesting(false);
       }
     }, 350);
-    return () => clearTimeout(timer);
-  }, [form.schoolName, shortNameEdited]);
+  };
 
   const onShortNameChange = (value: string) => {
     setShortNameEdited(true);
@@ -239,7 +243,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
 
         <Text className="font-manrope-bold text-sm text-textPrimary mb-3">Organisation details</Text>
 
-        <FormField label="Organisation / School Name" value={form.schoolName} onChangeText={set('schoolName')} placeholder="e.g. Zilla Parishad High School" icon="business" autoCapitalize="words" returnKeyType="next" error={errors.schoolName} onSubmitEditing={() => shortNameRef.current?.focus()} />
+        <FormField label="Organisation / School Name" value={form.schoolName} onChangeText={onSchoolNameChange} placeholder="e.g. Zilla Parishad High School" icon="business" autoCapitalize="words" returnKeyType="next" error={errors.schoolName} onSubmitEditing={() => shortNameRef.current?.focus()} />
 
         <FormField
           label="School short name (for login ID)"

@@ -1,4 +1,4 @@
-﻿export type RootStackParamList = {
+export type RootStackParamList = {
   Loading: undefined;
   Login: undefined;
   Signup: undefined;
