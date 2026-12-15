@@ -17,12 +17,19 @@ import type {
 } from '../types/attendance';
 import type {
   Announcement,
+  ClassOption,
   CreateAnnouncementInput,
   CreateExamResultInput,
+  CreateTaskInput,
   ExamResult,
   FacultyDoubt,
+  FacultyTask,
   ResultStudent,
   ResultSubject,
+  StudyMaterial,
+  SubjectOption,
+  TaskSubmissionsResponse,
+  UpdateTaskInput,
 } from '../types/academics';
 
 export const ADMIN_TOKEN_KEY = '@vidya_admin_auth_token';
@@ -355,6 +362,110 @@ export const doubtsApi = {
   answer: async (id: string, answer: string, resolve = false): Promise<{ doubt: FacultyDoubt }> => {
     const res = await api.post(`/api/v1/faculty/doubts/${id}/answer`, { answer, resolve });
     return res.data;
+  },
+};
+
+export const staffCurriculumApi = {
+  classes: async (): Promise<ClassOption[]> => {
+    const res = await api.get<ClassOption[]>('/api/v1/faculty/classes');
+    return res.data;
+  },
+  subjects: async (classId: string): Promise<SubjectOption[]> => {
+    const res = await api.get<SubjectOption[]>(
+      `/api/v1/faculty/classes/${encodeURIComponent(classId)}/subjects`
+    );
+    return res.data;
+  },
+};
+
+export type MaterialUploadFile = {
+  uri: string;
+  name: string;
+  type: string;
+  file?: File;
+};
+
+export const materialsApi = {
+  list: async (params?: { classId?: string; subjectId?: string; search?: string }): Promise<StudyMaterial[]> => {
+    const res = await api.get<StudyMaterial[]>('/api/v1/faculty/materials', {
+      params: params && Object.keys(params).length ? params : undefined,
+    });
+    return res.data;
+  },
+  upload: async (input: {
+    subjectId: string;
+    title: string;
+    description?: string;
+    file: MaterialUploadFile;
+  }): Promise<{ material: StudyMaterial }> => {
+    const form = new FormData();
+    form.append('subject_id', input.subjectId);
+    form.append('title', input.title);
+    if (input.description) form.append('description', input.description);
+    if (input.file.file) {
+      form.append('file', input.file.file);
+    } else {
+      form.append('file', {
+        uri: input.file.uri,
+        name: input.file.name,
+        type: input.file.type,
+      } as unknown as Blob);
+    }
+    const res = await api.post<{ material: StudyMaterial }>(
+      '/api/v1/faculty/materials',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+    );
+    return res.data;
+  },
+  update: async (
+    id: string,
+    input: { title?: string; description?: string; subjectId?: string; isActive?: boolean }
+  ): Promise<{ material: StudyMaterial }> => {
+    const res = await api.patch<{ material: StudyMaterial }>(
+      `/api/v1/faculty/materials/${encodeURIComponent(id)}`,
+      input
+    );
+    return res.data;
+  },
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/api/v1/faculty/materials/${encodeURIComponent(id)}`);
+  },
+};
+
+export const tasksApi = {
+  list: async (params?: { status?: string; classId?: string }): Promise<FacultyTask[]> => {
+    const res = await api.get<FacultyTask[]>('/api/v1/faculty/tasks', {
+      params: params && Object.keys(params).length ? params : undefined,
+    });
+    return res.data;
+  },
+  create: async (input: CreateTaskInput): Promise<{ task: FacultyTask; notificationsSent: number }> => {
+    const res = await api.post('/api/v1/faculty/tasks', input);
+    return res.data;
+  },
+  update: async (id: string, input: UpdateTaskInput): Promise<{ task: FacultyTask; notificationsSent: number }> => {
+    const res = await api.patch(`/api/v1/faculty/tasks/${encodeURIComponent(id)}`, input);
+    return res.data;
+  },
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/api/v1/faculty/tasks/${encodeURIComponent(id)}`);
+  },
+  submissions: async (id: string): Promise<TaskSubmissionsResponse> => {
+    const res = await api.get<TaskSubmissionsResponse>(
+      `/api/v1/faculty/tasks/${encodeURIComponent(id)}/submissions`
+    );
+    return res.data;
+  },
+  grade: async (
+    taskId: string,
+    submissionId: string,
+    input: { score: number; feedback?: string }
+  ): Promise<void> => {
+    await api.patch(
+      `/api/v1/faculty/tasks/${encodeURIComponent(taskId)}/submissions/${encodeURIComponent(submissionId)}`,
+      input
+    );
   },
 };
 

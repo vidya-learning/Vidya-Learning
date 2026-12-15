@@ -98,3 +98,100 @@ export type FacultyDoubt = {
   studentEmail?: string;
   subjectName?: string;
 };
+
+export type ClassOption = {
+  id: string;
+  grade: number;
+  title: string;
+};
+
+export type SubjectOption = {
+  id: string;
+  name: string;
+};
+
+export type StudyMaterial = {
+  id: string;
+  title: string;
+  description: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSize: number;
+  createdAt: string;
+  updatedAt: string;
+  isActive: boolean;
+  classId: string;
+  grade: number;
+  className: string;
+  subjectId: string;
+  subjectName: string;
+  isShared: boolean;
+  viewUrl: string;
+  downloadUrl: string;
+};
+
+export type TaskKind = 'activity' | 'quiz' | 'test';
+export type TaskStatus = 'draft' | 'published' | 'archived';
+
+export type FacultyTask = {
+  id: string;
+  title: string;
+  description: string;
+  kind: TaskKind;
+  classId: string;
+  className: string;
+  subjectId: string | null;
+  subjectName: string | null;
+  dueAt: string;
+  status: TaskStatus;
+  createdAt: string;
+  submittedCount: number;
+  gradedCount: number;
+  studentCount: number;
+};
+
+export type CreateTaskInput = {
+  title: string;
+  description?: string;
+  classId: string;
+  subjectId?: string;
+  kind?: TaskKind;
+  dueAt: string;
+  status?: 'draft' | 'published';
+};
+
+export type UpdateTaskInput = {
+  title?: string;
+  description?: string;
+  classId?: string;
+  subjectId?: string;
+  kind?: TaskKind;
+  dueAt?: string;
+  status?: TaskStatus;
+};
+
+export type TaskSubmission = {
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  submissionId: string | null;
+  status: 'pending' | 'submitted' | 'late' | 'graded';
+  note: string;
+  submittedAt: string | null;
+  score: number | null;
+  feedback: string;
+};
+
+export type TaskSubmissionsResponse = {
+  task: {
+    id: string;
+    title: string;
+    description: string;
+    kind: TaskKind;
+    classId: string;
+    subjectId: string | null;
+    dueAt: string;
+    status: TaskStatus;
+  };
+  students: TaskSubmission[];
+};

@@ -20,9 +20,14 @@ import type {
   AnswerDoubtInput,
   AssignmentStatus,
   CreateDoubtInput,
+  CreateTaskInput,
   DoubtStatus,
   FacultyDoubtListQuery,
+  FacultyTaskListQuery,
+  GradeSubmissionInput,
   RecordSessionInput,
+  TaskKind,
+  UpdateTaskInput,
 } from "./dto/learning.schemas";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -77,6 +82,7 @@ type AssignmentRow = {
   chapterId: string | null;
   dueAt: Date | string;
   status: AssignmentStatus;
+  kind?: TaskKind;
   createdAt: Date | string;
   updatedAt: Date | string;
   subjectName?: string | null;
@@ -112,7 +118,7 @@ const DOUBT_RETURN_COLUMNS = `
 const ASSIGNMENT_COLUMNS = `
   a."id", a."title", a."description", a."class_id" AS "classId",
   a."subject_id" AS "subjectId", a."chapter_id" AS "chapterId",
-  a."due_at" AS "dueAt", a."status",
+  a."due_at" AS "dueAt", a."status", a."kind",
   a."created_at" AS "createdAt", a."updated_at" AS "updatedAt",
   s."name" AS "subjectName", sc."title" AS "className"`;
 
@@ -505,6 +511,9 @@ export class LearningService {
          LEFT JOIN learning_assignment_submissions sub
            ON sub."assignment_id" = a."id" AND sub."user_id" = $2
         WHERE a."status" = 'published' AND a."class_id" = $1
+          AND (a."school_id" IS NULL OR a."school_id" = (
+            SELECT "schoolId" FROM "StudentProfile" WHERE "userId" = $2
+          ))
         ORDER BY a."due_at" ASC`,
       [classId, userId]
     );
@@ -514,6 +523,7 @@ export class LearningService {
       id: row.id,
       title: row.title,
       description: row.description,
+      kind: row.kind ?? "activity",
       subjectName: row.subjectName ?? "General",
       className: row.className,
       dueAt: toIso(row.dueAt),
@@ -530,8 +540,12 @@ export class LearningService {
     const result = await this.db.tx(async (client) => {
       const assignment = await clientQuery<{ id: string; due_at: Date }>(
         client,
-        `SELECT "id", "due_at" FROM learning_assignments WHERE "id" = $1 AND "status" = 'published'`,
-        [id]
+        `SELECT a."id", a."due_at" FROM learning_assignments a
+          JOIN "StudentProfile" sp ON sp."userId" = $2
+         WHERE a."id" = $1 AND a."status" = 'published'
+           AND a."class_id" = sp."activeClassId"
+           AND (a."school_id" IS NULL OR a."school_id" = sp."schoolId")`,
+        [id, userId]
       );
       const found = assignment.rows[0];
       if (!found) throw new NotFoundException({ error: "Assignment not found" });
@@ -558,6 +572,372 @@ export class LearningService {
         submissionId: result.id,
         status: result.status,
         note: result.note,
+      },
+    };
+  }
+
+  // ------------------------------------------------- faculty activities --
+
+  private taskKindNotification(kind: TaskKind): { type: string; icon: string } {
+    if (kind === "quiz" || kind === "test") {
+      return { type: "event", icon: "assignment" };
+    }
+    return { type: "reminder", icon: "assignment" };
+  }
+
+  private async notifyClassAboutTask(
+    taskId: string,
+    schoolId: string,
+    classId: string,
+    title: string,
+    body: string,
+    kind: TaskKind
+  ): Promise<number> {
+    const meta = this.taskKindNotification(kind);
+    const preview = body.length <= 160 ? body : `${body.slice(0, 157).trimEnd()}…`;
+    const result = await this.db.query(
+      `INSERT INTO "Notification"
+         ("id", "userId", "title", "message", "detailedBody", "type", "icon",
+          "actionRoute", "actionLabel", "readAt")
+       SELECT 'task-' || $1::text || '-' || u."id", u."id", $2, $3, $4,
+              $5::"NotificationType", $6, 'LearningHub', 'View task', NULL
+         FROM "User" u
+         JOIN "StudentProfile" sp ON sp."userId" = u."id"
+        WHERE sp."schoolId" = $7 AND sp."activeClassId" = $8
+       ON CONFLICT ("id") DO NOTHING`,
+      [taskId, title, preview, body, meta.type, meta.icon, schoolId, classId]
+    );
+    return result.rowCount ?? 0;
+  }
+
+  private async assertClassAndSubject(classId: string, subjectId: string | null) {
+    const cls = await this.db.queryOne<{ id: string }>(
+      `SELECT "id" FROM "SchoolClass" WHERE "id" = $1`,
+      [classId]
+    );
+    if (!cls) throw new NotFoundException({ error: "Class not found" });
+    if (subjectId) {
+      const subject = await this.db.queryOne<{ id: string }>(
+        `SELECT "id" FROM "Subject" WHERE "id" = $1 AND "classId" = $2`,
+        [subjectId, classId]
+      );
+      if (!subject) {
+        throw new BadRequestException({ error: "The subject does not belong to the selected class" });
+      }
+    }
+  }
+
+  private async findFacultyTask(taskId: string, schoolId: string) {
+    return this.db.queryOne<{
+      id: string;
+      title: string;
+      description: string;
+      kind: TaskKind;
+      classId: string;
+      subjectId: string | null;
+      dueAt: Date | string;
+      status: AssignmentStatus;
+    }>(
+      `SELECT "id", "title", "description", "kind",
+              "class_id" AS "classId", "subject_id" AS "subjectId",
+              "due_at" AS "dueAt", "status"
+         FROM learning_assignments
+        WHERE "id" = $1 AND "school_id" = $2`,
+      [taskId, schoolId]
+    );
+  }
+
+  /** Faculty/principal activity board: tasks and quizzes created for this school. */
+  async listFacultyTasks(staffUserId: string, query: FacultyTaskListQuery) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const conditions = [`a."school_id" = $1`, `a."class_id" IS NOT NULL`];
+    const params: unknown[] = [schoolId];
+    if (query.status) {
+      params.push(query.status);
+      conditions.push(`a."status" = $${params.length}`);
+    }
+    if (query.classId) {
+      params.push(query.classId);
+      conditions.push(`a."class_id" = $${params.length}`);
+    }
+
+    const { rows } = await this.db.query<{
+      id: string;
+      title: string;
+      description: string;
+      kind: TaskKind;
+      classId: string;
+      className: string;
+      subjectId: string | null;
+      subjectName: string | null;
+      dueAt: Date | string;
+      status: AssignmentStatus;
+      createdAt: Date | string;
+      submittedCount: number;
+      gradedCount: number;
+      studentCount: number;
+    }>(
+      `SELECT a."id", a."title", a."description", a."kind",
+              a."class_id" AS "classId", sc."title" AS "className",
+              a."subject_id" AS "subjectId", s."name" AS "subjectName",
+              a."due_at" AS "dueAt", a."status", a."created_at" AS "createdAt",
+              (SELECT COUNT(*)::int FROM learning_assignment_submissions sub
+                WHERE sub."assignment_id" = a."id" AND sub."status" <> 'pending') AS "submittedCount",
+              (SELECT COUNT(*)::int FROM learning_assignment_submissions sub
+                WHERE sub."assignment_id" = a."id" AND sub."status" = 'graded') AS "gradedCount",
+              (SELECT COUNT(*)::int FROM "StudentProfile" sp
+                WHERE sp."schoolId" = a."school_id" AND sp."activeClassId" = a."class_id") AS "studentCount"
+         FROM learning_assignments a
+         JOIN "SchoolClass" sc ON sc."id" = a."class_id"
+         LEFT JOIN "Subject" s ON s."id" = a."subject_id"
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY a."due_at" DESC
+        LIMIT 200`,
+      params
+    );
+
+    return rows.map((row) => ({
+      ...row,
+      dueAt: toIso(row.dueAt),
+      createdAt: toIso(row.createdAt),
+    }));
+  }
+
+  async createFacultyTask(staffUserId: string, input: CreateTaskInput) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const subjectId = input.subjectId ? input.subjectId : null;
+    await this.assertClassAndSubject(input.classId, subjectId);
+
+    const id = newId();
+    const row = await this.db.queryOne<{
+      id: string;
+      title: string;
+      kind: TaskKind;
+      dueAt: Date | string;
+      status: AssignmentStatus;
+    }>(
+      `INSERT INTO learning_assignments
+         ("id", "teacher_id", "school_id", "class_id", "subject_id", "title",
+          "description", "kind", "due_at", "status")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING "id", "title", "kind", "due_at" AS "dueAt", "status"`,
+      [
+        id,
+        staffUserId,
+        schoolId,
+        input.classId,
+        subjectId,
+        input.title,
+        input.description,
+        input.kind,
+        input.dueAt,
+        input.status,
+      ]
+    );
+    if (!row) throw new NotFoundException({ error: "Could not create the activity" });
+
+    let notificationsSent = 0;
+    if (input.status === "published") {
+      notificationsSent = await this.notifyClassAboutTask(
+        id,
+        schoolId,
+        input.classId,
+        input.title,
+        input.description,
+        input.kind
+      );
+    }
+
+    return {
+      task: {
+        id: row.id,
+        title: row.title,
+        kind: row.kind,
+        dueAt: toIso(row.dueAt),
+        status: row.status,
+      },
+      notificationsSent,
+    };
+  }
+
+  async updateFacultyTask(staffUserId: string, id: string, input: UpdateTaskInput) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const existing = await this.findFacultyTask(id, schoolId);
+    if (!existing) throw new NotFoundException({ error: "Activity not found" });
+
+    const classId = input.classId ? input.classId : existing.classId;
+    const subjectId =
+      input.subjectId === undefined ? existing.subjectId : input.subjectId || null;
+    if (input.classId || input.subjectId !== undefined) {
+      await this.assertClassAndSubject(classId, subjectId);
+    }
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const add = (column: string, value: unknown) => {
+      params.push(value);
+      sets.push(`"${column}" = $${params.length}`);
+    };
+    if (input.title !== undefined) add("title", input.title);
+    if (input.description !== undefined) add("description", input.description);
+    if (input.classId !== undefined) add("class_id", classId);
+    if (input.subjectId !== undefined) add("subject_id", subjectId);
+    if (input.kind !== undefined) add("kind", input.kind);
+    if (input.dueAt !== undefined) add("due_at", input.dueAt);
+    if (input.status !== undefined) add("status", input.status);
+    if (sets.length === 0) {
+      return { task: { ...existing, dueAt: toIso(existing.dueAt) }, notificationsSent: 0 };
+    }
+
+    sets.push(`"updated_at" = ${SQL_NOW_UTC}`);
+    params.push(id, schoolId);
+    const result = await this.db.query(
+      `UPDATE learning_assignments SET ${sets.join(", ")}
+        WHERE "id" = $${params.length - 1} AND "school_id" = $${params.length}`,
+      params
+    );
+    if (result.rowCount === 0) throw new NotFoundException({ error: "Activity not found" });
+
+    let notificationsSent = 0;
+    const nextStatus = input.status ?? existing.status;
+    if (nextStatus === "published" && existing.status !== "published") {
+      const next = await this.findFacultyTask(id, schoolId);
+      if (next) {
+        notificationsSent = await this.notifyClassAboutTask(
+          id,
+          schoolId,
+          next.classId,
+          next.title,
+          next.description,
+          next.kind
+        );
+      }
+    }
+
+    const updated = await this.findFacultyTask(id, schoolId);
+    return {
+      task: updated ? { ...updated, dueAt: toIso(updated.dueAt) } : null,
+      notificationsSent,
+    };
+  }
+
+  async deleteFacultyTask(staffUserId: string, id: string) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const result = await this.db.query(
+      `DELETE FROM learning_assignments WHERE "id" = $1 AND "school_id" = $2`,
+      [id, schoolId]
+    );
+    if (result.rowCount === 0) throw new NotFoundException({ error: "Activity not found" });
+    return { success: true };
+  }
+
+  /** Submission roster for one activity, including students who have not submitted. */
+  async listTaskSubmissions(staffUserId: string, taskId: string) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const task = await this.findFacultyTask(taskId, schoolId);
+    if (!task) throw new NotFoundException({ error: "Activity not found" });
+
+    const { rows } = await this.db.query<{
+      studentId: string;
+      studentName: string;
+      studentEmail: string;
+      submissionId: string | null;
+      submissionStatus: string | null;
+      note: string | null;
+      submittedAt: Date | string | null;
+      score: number | null;
+      feedback: string | null;
+    }>(
+      `SELECT u."id" AS "studentId", u."name" AS "studentName", u."email" AS "studentEmail",
+              sub."id" AS "submissionId", sub."status" AS "submissionStatus",
+              sub."note", sub."submitted_at" AS "submittedAt", sub."score", sub."feedback"
+         FROM "StudentProfile" sp
+         JOIN "User" u ON u."id" = sp."userId"
+         LEFT JOIN learning_assignment_submissions sub
+           ON sub."user_id" = u."id" AND sub."assignment_id" = $1
+        WHERE sp."schoolId" = $2 AND sp."activeClassId" = $3
+        ORDER BY u."name" ASC`,
+      [taskId, schoolId, task.classId]
+    );
+
+    const now = Date.now();
+    return {
+      task: { ...task, dueAt: toIso(task.dueAt) },
+      students: rows.map((row) => ({
+        studentId: row.studentId,
+        studentName: row.studentName,
+        studentEmail: row.studentEmail,
+        submissionId: row.submissionId,
+        status:
+          row.submissionStatus ?? (new Date(task.dueAt).getTime() < now ? "late" : "pending"),
+        note: row.note ?? "",
+        submittedAt: row.submittedAt ? toIso(row.submittedAt) : null,
+        score: row.score,
+        feedback: row.feedback ?? "",
+      })),
+    };
+  }
+
+  async gradeSubmission(
+    staffUserId: string,
+    taskId: string,
+    submissionId: string,
+    input: GradeSubmissionInput
+  ) {
+    const schoolId = await this.staffSchool(staffUserId);
+    const task = await this.findFacultyTask(taskId, schoolId);
+    if (!task) throw new NotFoundException({ error: "Activity not found" });
+
+    const submission = await this.db.queryOne<{
+      id: string;
+      userId: string;
+      studentName: string;
+    }>(
+      `SELECT sub."id", sub."user_id" AS "userId", u."name" AS "studentName"
+         FROM learning_assignment_submissions sub
+         JOIN learning_assignments a ON a."id" = sub."assignment_id"
+         JOIN "User" u ON u."id" = sub."user_id"
+        WHERE sub."id" = $1 AND sub."assignment_id" = $2 AND a."school_id" = $3`,
+      [submissionId, taskId, schoolId]
+    );
+    if (!submission) throw new NotFoundException({ error: "Submission not found" });
+
+    await this.db.query(
+      `UPDATE learning_assignment_submissions
+          SET "score" = $2, "feedback" = $3, "status" = 'graded',
+              "updated_at" = ${SQL_NOW_UTC}
+        WHERE "id" = $1`,
+      [submissionId, input.score, input.feedback]
+    );
+
+    await this.db.query(
+      `INSERT INTO "Notification"
+         ("id", "userId", "title", "message", "detailedBody", "type", "icon",
+          "actionRoute", "actionLabel", "readAt")
+       VALUES ($1, $2, $3, $4, $5, 'grade'::"NotificationType",
+               'grading', 'LearningHub', 'View feedback', NULL)
+       ON CONFLICT ("id") DO UPDATE SET
+         "title" = EXCLUDED."title",
+         "message" = EXCLUDED."message",
+         "detailedBody" = EXCLUDED."detailedBody",
+         "readAt" = NULL,
+         "createdAt" = ${SQL_NOW_UTC}`,
+      [
+        `task-grade-${submissionId}`,
+        submission.userId,
+        `${task.title} graded`,
+        `You scored ${input.score}/100`,
+        input.feedback || `Your submission for ${task.title} has been graded.`,
+      ]
+    );
+
+    return {
+      submission: {
+        id: submissionId,
+        studentName: submission.studentName,
+        score: input.score,
+        feedback: input.feedback,
+        status: "graded",
       },
     };
   }

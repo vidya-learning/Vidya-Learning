@@ -19,6 +19,8 @@ import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 import { AnnouncementsScreen } from '../screens/AnnouncementsScreen';
 import { ResultsScreen } from '../screens/ResultsScreen';
 import { DoubtsScreen } from '../screens/DoubtsScreen';
+import { ActivitiesScreen } from '../screens/ActivitiesScreen';
+import { MaterialsScreen } from '../screens/MaterialsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -77,6 +79,8 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="Attendance" component={AttendanceUploadScreen} />
           <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
           <Stack.Screen name="Doubts" component={DoubtsScreen} />
+          <Stack.Screen name="Activities" component={ActivitiesScreen} />
+          <Stack.Screen name="Materials" component={MaterialsScreen} />
           {!isTeacher ? <Stack.Screen name="Results" component={ResultsScreen} /> : null}
         </Stack.Group>
       )}

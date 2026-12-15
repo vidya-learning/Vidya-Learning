@@ -296,7 +296,7 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
             </View>
           ) : (
             (overview.tasks || []).map((task) => {
-              const done = ['submitted', 'late', 'graded'].includes(task.status);
+              const done = ['submitted', 'graded'].includes(task.status) || Boolean(task.submittedAt);
               return (
                 <View key={task.id} className="rounded-[18px] border border-border bg-white p-4 gap-2">
                   <View className="flex-row items-center justify-between gap-2">
@@ -310,6 +310,11 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
                     </View>
                   </View>
                   <View className="flex-row items-center gap-1.5">
+                    <View className="rounded-md bg-surfaceSoft px-2 py-0.5">
+                      <Text className="font-manrope-bold text-[10px] uppercase text-textSecondary">
+                        {task.kind === 'test' ? 'Weekend test' : task.kind === 'quiz' ? 'Quiz' : 'Activity'}
+                      </Text>
+                    </View>
                     <MaterialIcons name="schedule" size={13} color={Colors.textMuted} />
                     <Text className="font-manrope-medium text-[11px] text-textMuted">
                       Due {formatDue(task.dueAt)}

@@ -45,14 +45,18 @@ export type Doubt = {
   sectionId?: string | null;
 };
 
+export type TaskKind = 'activity' | 'quiz' | 'test';
+
 export type LearningTask = {
   id: string;
   title: string;
   description: string;
+  kind: TaskKind;
   classId: string;
   subjectId: string | null;
   dueAt: string;
   status: TaskStatus;
+  submittedAt?: string | null;
   isOverdue: boolean;
   note?: string | null;
   feedback?: string | null;

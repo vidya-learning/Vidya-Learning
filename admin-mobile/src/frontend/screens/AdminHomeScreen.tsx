@@ -19,13 +19,15 @@ const QUICK_ACTIONS: {
   label: string;
   caption: string;
   role?: 'STUDENT' | 'TEACHER';
-  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance';
+  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials';
 }[] = [
   { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
   { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
   { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks', screen: 'Results' },
   { icon: 'campaign', label: 'Announcements', caption: 'Notify the school', screen: 'Announcements' },
   { icon: 'forum', label: 'Doubts', caption: 'Answer student questions', screen: 'Doubts' },
+  { icon: 'local-activity', label: 'Activities', caption: 'Quizzes, tests & activities', screen: 'Activities' },
+  { icon: 'menu-book', label: 'Materials', caption: 'Upload class PDFs', screen: 'Materials' },
   { icon: 'fact-check', label: 'Attendance', caption: 'Mark daily attendance', screen: 'Attendance' },
 ];
 

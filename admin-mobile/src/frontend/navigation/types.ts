@@ -12,4 +12,6 @@ export type RootStackParamList = {
   Announcements: undefined;
   Results: undefined;
   Doubts: undefined;
+  Activities: undefined;
+  Materials: undefined;
 };

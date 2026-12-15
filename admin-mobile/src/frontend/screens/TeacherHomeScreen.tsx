@@ -19,14 +19,14 @@ const TEACHING_TOOLS: {
   icon: IconName;
   title: string;
   description: string;
-  route?: 'Attendance' | 'Announcements' | 'Doubts';
+  route?: 'Attendance' | 'Announcements' | 'Doubts' | 'Activities' | 'Materials';
 }[] = [
   { icon: 'event-available', title: 'Attendance', description: 'Mark morning & afternoon attendance', route: 'Attendance' },
   { icon: 'campaign', title: 'Announcements', description: 'Share notices with your classes', route: 'Announcements' },
   { icon: 'forum', title: 'Student Doubts', description: 'Respond to student questions', route: 'Doubts' },
+  { icon: 'assignment', title: 'Class Activities', description: 'Create quizzes, tests & activities', route: 'Activities' },
+  { icon: 'menu-book', title: 'Study Materials', description: 'Upload and update class PDFs', route: 'Materials' },
   { icon: 'groups', title: 'My Classes', description: 'View your assigned classes' },
-  { icon: 'assignment', title: 'Assignments', description: 'Create and review assignments' },
-  { icon: 'menu-book', title: 'Study Materials', description: 'Share learning resources' },
   { icon: 'bar-chart', title: 'Student Progress', description: 'Review learning progress' },
 ];
 
@@ -186,7 +186,8 @@ export const TeacherHomeScreen: React.FC<Props> = ({ navigation }) => {
             <Text className="font-manrope-bold text-sm text-textPrimary ml-2">Your teaching space</Text>
           </View>
           <Text className="font-manrope-medium text-xs text-textSecondary leading-5 mt-2">
-            Your dashboard is ready. Class lists, attendance, assignments, learning materials and student progress will be added in upcoming updates.
+            Publish activities and tests, answer doubts and upload study material — everything
+            your class needs is now one tap away.
           </Text>
         </View>
 

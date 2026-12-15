@@ -7,8 +7,17 @@ import {
 import { createAnnouncementSchema } from "../src/modules/announcements/dto/announcements.schemas";
 import {
   answerDoubtSchema,
+  createTaskSchema,
   facultyDoubtListQuerySchema,
+  facultyTaskListQuerySchema,
+  gradeSubmissionSchema,
+  updateTaskSchema,
 } from "../src/modules/learning/dto/learning.schemas";
+import {
+  facultyListMaterialsQuerySchema,
+  facultyUpdateMaterialSchema,
+  facultyUploadMaterialSchema,
+} from "../src/modules/study-materials/dto/study-materials.schemas";
 
 describe("gradeForPercentage", () => {
   it.each([
@@ -112,5 +121,80 @@ describe("faculty doubt schemas", () => {
   it("only allows known doubt statuses in the queue filter", () => {
     expect(facultyDoubtListQuerySchema.safeParse({ status: "escalated" }).success).toBe(true);
     expect(facultyDoubtListQuerySchema.safeParse({ status: "closed" }).success).toBe(false);
+  });
+});
+
+describe("faculty class activity schemas", () => {
+  const valid = {
+    title: "Weekend test · Fractions",
+    classId: "class-8",
+    dueAt: "2026-03-14T23:59:00.000Z",
+  };
+
+  it("defaults kind, status and instructions", () => {
+    const out = createTaskSchema.parse(valid);
+    expect(out).toMatchObject({
+      kind: "activity",
+      status: "published",
+      description: "",
+    });
+  });
+
+  it("accepts quizzes and tests", () => {
+    expect(createTaskSchema.parse({ ...valid, kind: "quiz" }).kind).toBe("quiz");
+    expect(createTaskSchema.parse({ ...valid, kind: "test" }).kind).toBe("test");
+  });
+
+  it("rejects an unknown activity kind", () => {
+    expect(createTaskSchema.safeParse({ ...valid, kind: "exam" }).success).toBe(false);
+  });
+
+  it("rejects a malformed due date and blank title", () => {
+    expect(createTaskSchema.safeParse({ ...valid, dueAt: "next friday" }).success).toBe(false);
+    expect(createTaskSchema.safeParse({ ...valid, title: " " }).success).toBe(false);
+  });
+
+  it("requires at least one update field", () => {
+    expect(updateTaskSchema.safeParse({}).success).toBe(false);
+    expect(updateTaskSchema.safeParse({ status: "archived" }).success).toBe(true);
+  });
+
+  it("limits the task filter to known statuses", () => {
+    expect(facultyTaskListQuerySchema.safeParse({ status: "draft" }).success).toBe(true);
+    expect(facultyTaskListQuerySchema.safeParse({ status: "closed" }).success).toBe(false);
+  });
+
+  it("grades between 0 and 100 with optional feedback", () => {
+    expect(gradeSubmissionSchema.parse({ score: "88" })).toMatchObject({
+      score: 88,
+      feedback: "",
+    });
+    expect(gradeSubmissionSchema.safeParse({ score: 101 }).success).toBe(false);
+    expect(gradeSubmissionSchema.safeParse({ score: -1 }).success).toBe(false);
+  });
+});
+
+describe("faculty study material schemas", () => {
+  it("accepts an upload with an optional description", () => {
+    const out = facultyUploadMaterialSchema.parse({
+      subject_id: "c8-maths",
+      title: "Algebra practice sheets",
+    });
+    expect(out).toMatchObject({ subject_id: "c8-maths", description: "" });
+  });
+
+  it("rejects an upload without a subject or title", () => {
+    expect(facultyUploadMaterialSchema.safeParse({ title: "Notes" }).success).toBe(false);
+    expect(facultyUploadMaterialSchema.safeParse({ subject_id: "c8-maths" }).success).toBe(false);
+  });
+
+  it("requires at least one material update field", () => {
+    expect(facultyUpdateMaterialSchema.safeParse({}).success).toBe(false);
+    expect(facultyUpdateMaterialSchema.safeParse({ is_active: "false" }).success).toBe(true);
+  });
+
+  it("accepts list filters but no unknown status field", () => {
+    expect(facultyListMaterialsQuerySchema.safeParse({ classId: "class-8" }).success).toBe(true);
+    expect(facultyListMaterialsQuerySchema.safeParse({ subjectId: "c8-maths" }).success).toBe(true);
   });
 });

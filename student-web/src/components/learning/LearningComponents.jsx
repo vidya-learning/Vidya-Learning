@@ -62,6 +62,13 @@ const statusLabel = (status) =>
     graded: 'Graded',
   }[status] || status);
 
+const kindLabel = (kind) =>
+  ({
+    activity: 'Class activity',
+    quiz: 'Quiz',
+    test: 'Weekend test',
+  }[kind] || 'Class activity');
+
 export const DoubtComposer = ({ context = {}, compact = false, onCreated, initialDoubts = [] }) => {
   const [activeTab, setActiveTab] = useState('ask'); // 'ask' | 'history'
   const [question, setQuestion] = useState('');
@@ -415,7 +422,7 @@ const TaskInboxCard = ({ tasks, onSubmit }) => {
       ) : (
         <div className={styles.taskList}>
           {tasks.slice(0, 5).map((task) => {
-            const done = ['submitted', 'late', 'graded'].includes(task.status);
+            const done = ['submitted', 'graded'].includes(task.status) || Boolean(task.submittedAt);
             return (
               <div key={task.id} className={styles.taskItem}>
                 <div className={styles.taskTop}>
@@ -425,7 +432,8 @@ const TaskInboxCard = ({ tasks, onSubmit }) => {
                   </span>
                 </div>
                 <div className={styles.taskMeta}>
-                  <span>{task.subjectName}</span>
+                  <span>{kindLabel(task.kind)}</span>
+                  {task.subjectName && <span>{task.subjectName}</span>}
                   <span>
                     <Clock size={12} /> Due {formatDue(task.dueAt)}
                   </span>
