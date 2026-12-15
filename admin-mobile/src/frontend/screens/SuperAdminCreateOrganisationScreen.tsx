@@ -13,7 +13,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
 import { FormField } from '../components/FormField';
 import { getSuperAdminErrorMessage, superAdminOrgsApi } from '../../backend/api/superAdminClient';
-import { BOARD_OPTIONS, type BoardCode, type Organisation } from '../../backend/types/organisation';
+import { BOARD_OPTIONS, type BoardCode, type CreateOrganisationResponse } from '../../backend/types/organisation';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SuperAdminCreateOrganisation'>;
@@ -63,7 +63,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [created, setCreated] = useState<Organisation | null>(null);
+  const [created, setCreated] = useState<CreateOrganisationResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
   const set = (key: keyof FormState) => (value: string) => {
@@ -75,6 +75,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   const validate = (): boolean => {
     const next: Partial<Record<keyof FormState, string>> = {};
     if (form.schoolName.trim().length < 2) next.schoolName = 'School name is required.';
+    if (form.schoolName.trim().length > 8) next.schoolName = 'School name must be 8 characters or less (used in the login ID).';
     if (form.principalName.trim().length < 2) next.principalName = 'Principal name is required.';
     if (form.district.trim().length < 2) next.district = 'District is required.';
     if (form.state.trim().length < 2) next.state = 'State is required.';
@@ -109,7 +110,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
         contactEmail: form.contactEmail.trim() || undefined,
         contactPhone: form.contactPhone.trim() || undefined,
       });
-      setCreated(res.organisation);
+      setCreated(res);
       setForm(initial);
     } catch (err) {
       setErrorMessage(getSuperAdminErrorMessage(err, 'Could not create organisation.'));
@@ -156,15 +157,22 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
 
         {created ? (
           <View className="mb-4 p-4 rounded-2xl bg-green-50 border border-green-200">
-            <View className="flex-row items-center gap-2 mb-1">
+            <View className="flex-row items-center gap-2 mb-2">
               <MaterialIcons name="check-circle" size={20} color="#15803D" />
               <Text className="font-manrope-bold text-sm text-green-800">Organisation created</Text>
             </View>
-            <Text className="font-manrope-medium text-xs text-green-800">
-              {created.schoolName} ({created.orgCode})
+            <Text className="font-manrope-medium text-xs text-green-800 mb-2">
+              {created.organisation.schoolName} ({created.organisation.orgCode}) • {created.organisation.board}
             </Text>
-            <Text className="font-manrope-medium text-[11px] text-green-700 mt-1">
-              School code: {created.schoolCode} • Board: {created.board} • Principal: {created.principalName}
+            <View className="bg-white/80 rounded-xl border border-green-200 px-3 py-2">
+              <Text className="font-manrope-semibold text-[10px] text-green-700 uppercase tracking-widest mb-1">
+                Principal login (share with organisation lead)
+              </Text>
+              <Text className="font-manrope-bold text-xs text-textPrimary">User ID: {created.principalAccount.email}</Text>
+              <Text className="font-manrope-bold text-xs text-textPrimary mt-1">Temporary password: {created.principalAccount.temporaryPassword}</Text>
+            </View>
+            <Text className="font-manrope-medium text-[11px] text-green-700 mt-2">
+              Ask the principal to sign in and change the password after first login.
             </Text>
           </View>
         ) : null}
@@ -178,7 +186,10 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
 
         <Text className="font-manrope-bold text-sm text-textPrimary mb-3">Organisation details</Text>
 
-        <FormField label="Organisation / School Name" value={form.schoolName} onChangeText={set('schoolName')} placeholder="e.g. ZPHS Gajuwaka" icon="business" autoCapitalize="words" returnKeyType="next" error={errors.schoolName} onSubmitEditing={() => principalRef.current?.focus()} />
+        <FormField label="Organisation / School Name" value={form.schoolName} onChangeText={set('schoolName')} placeholder="Max 8 chars (e.g. zpghs)" icon="business" autoCapitalize="words" returnKeyType="next" error={errors.schoolName} onSubmitEditing={() => principalRef.current?.focus()} />
+        <Text className="font-manrope-medium text-[11px] text-textMuted -mt-2 mb-3">
+          Used for principal login ID: principal@&lt;school&gt;.org (max 8 chars).
+        </Text>
         <FormField label="Principal Name" value={form.principalName} onChangeText={set('principalName')} placeholder="Principal full name" icon="person-outline" autoCapitalize="words" returnKeyType="next" error={errors.principalName} inputRef={principalRef} onSubmitEditing={() => codeRef.current?.focus()} />
         <FormField label="School Code" value={form.schoolCode} onChangeText={set('schoolCode')} placeholder="UDISE / school code (auto if blank)" icon="badge" autoCapitalize="characters" returnKeyType="next" error={errors.schoolCode} inputRef={codeRef} onSubmitEditing={() => districtRef.current?.focus()} optional />
 

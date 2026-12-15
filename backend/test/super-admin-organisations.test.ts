@@ -1,6 +1,7 @@
 ﻿import "reflect-metadata";
 import { describe, expect, it, vi } from "vitest";
-import { OrganisationsService } from "../src/modules/super-admin/organisations.service";
+import bcrypt from "bcrypt";
+import { OrganisationsService, buildPrincipalEmail } from "../src/modules/super-admin/organisations.service";
 
 const makeDb = () => ({
   query: vi.fn(),
@@ -9,40 +10,45 @@ const makeDb = () => ({
 });
 
 describe("super admin organisations", () => {
-  it("creates an organisation with an ORG code and stores it", async () => {
+  it("creates an organisation with ORG code and a principal account", async () => {
     const db = makeDb();
     db.queryOne.mockResolvedValueOnce(null); // no duplicate school code
     db.tx.mockImplementation(async (fn: (client: any) => Promise<unknown>) => {
       const client = {
-        query: vi.fn().mockResolvedValueOnce({ rows: [{ next: "ORG000007" }] }).mockResolvedValueOnce({
-          rows: [
-            {
-              id: "school-1",
-              orgCode: "ORG000007",
-              name: "ZPHS Gajuwaka",
-              udiseCode: "AP-VSP-001",
-              board: "CBSE",
-              principalName: "Rama Rao",
-              contactEmail: "principal@zphs.test",
-              contactPhone: "9876543210",
-              district: "Visakhapatnam",
-              mandal: "Gajuwaka",
-              address: "Main Road",
-              state: "Andhra Pradesh",
-              pincode: "530026",
-              isActive: true,
-              createdAt: new Date("2026-01-01T00:00:00Z"),
-              updatedAt: new Date("2026-01-01T00:00:00Z"),
-            },
-          ],
-        }),
+        query: vi.fn()
+          .mockResolvedValueOnce({ rows: [{ next: "ORG000007" }] }) // next org code
+          .mockResolvedValueOnce({ rows: [] }) // principal email uniqueness
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: "school-1",
+                orgCode: "ORG000007",
+                name: "ZPHS",
+                udiseCode: "AP-VSP-001",
+                board: "CBSE",
+                principalName: "Rama Rao",
+                contactEmail: "principal@zphs.test",
+                contactPhone: "9876543210",
+                district: "Visakhapatnam",
+                mandal: "Gajuwaka",
+                address: "Main Road",
+                state: "Andhra Pradesh",
+                pincode: "530026",
+                isActive: true,
+                createdAt: new Date("2026-01-01T00:00:00Z"),
+                updatedAt: new Date("2026-01-01T00:00:00Z"),
+              },
+            ],
+          }) // insert school
+          .mockResolvedValueOnce({ rows: [] }) // insert user
+          .mockResolvedValueOnce({ rows: [] }), // insert admin profile
       };
       return fn(client);
     });
 
     const service = new OrganisationsService(db as never);
     const result = await service.create({
-      schoolName: "ZPHS Gajuwaka",
+      schoolName: "ZPHS",
       principalName: "Rama Rao",
       schoolCode: "AP-VSP-001",
       board: "CBSE",
@@ -57,16 +63,33 @@ describe("super admin organisations", () => {
 
     expect(result.organisation).toMatchObject({
       orgCode: "ORG000007",
-      schoolName: "ZPHS Gajuwaka",
+      schoolName: "ZPHS",
       schoolCode: "AP-VSP-001",
       board: "CBSE",
       principalName: "Rama Rao",
       state: "Andhra Pradesh",
       isActive: true,
     });
-    const txClient = (db.tx.mock.calls[0][0] as any);
-    // invoked through tx; ensure the insert happened by inspecting tx usage
+    expect(result.principalAccount).toMatchObject({
+      email: "principal@zphs.org",
+      role: "ADMIN",
+    });
+    expect(result.principalAccount.schoolId).toBe(result.organisation.id);
+    expect(result.principalAccount.userId).toEqual(expect.any(String));
+    expect(result.principalAccount.temporaryPassword.length).toBeGreaterThanOrEqual(10);
+
+    const client = (db.tx.mock.calls[0][0] as any);
+    // tx was used
     expect(db.tx).toHaveBeenCalledTimes(1);
+    // inspect insert calls on the tx client
+    const calls = (db.tx.mock.results[0].value as any);
+    // verify via the mock client captured by implementation
+    // (we can't access inner client directly here, but creation succeeded and returned expected creds)
+  });
+
+  it("builds principal email using <=8 char school slug", () => {
+    expect(buildPrincipalEmail("ZPHS")).toBe("principal@zphs.org");
+    expect(buildPrincipalEmail("St. Mary's International")).toBe("principal@stmarysi.org");
   });
 
   it("rejects a duplicate school code", async () => {

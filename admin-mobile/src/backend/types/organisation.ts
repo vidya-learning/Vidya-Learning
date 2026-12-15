@@ -40,6 +40,14 @@ export interface Organisation {
   updatedAt: string;
 }
 
+export interface PrincipalAccount {
+  userId: string;
+  email: string;
+  temporaryPassword: string;
+  role: "ADMIN";
+  schoolId: string;
+}
+
 export interface CreateOrganisationInput {
   schoolName: string;
   principalName: string;
@@ -56,6 +64,7 @@ export interface CreateOrganisationInput {
 
 export interface CreateOrganisationResponse {
   organisation: Organisation;
+  principalAccount: PrincipalAccount;
 }
 
 export interface ListOrganisationsResponse {
