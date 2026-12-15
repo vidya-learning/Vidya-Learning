@@ -6,6 +6,12 @@ import type {
   SuperAdminLoginInput,
   SuperAdminMeResponse,
 } from '../types/superAdmin';
+import type {
+  CreateOrganisationInput,
+  CreateOrganisationResponse,
+  ListOrganisationsResponse,
+  SuggestShortNameResponse,
+} from '../types/organisation';
 
 export const SUPER_ADMIN_TOKEN_KEY = '@vidya_super_admin_token';
 export const SUPER_ADMIN_USER_KEY = '@vidya_super_admin_user';
@@ -69,6 +75,31 @@ export const superAdminAuthApi = {
   me: async (): Promise<SuperAdminMeResponse> => {
     const res = await superAdminApi.get<SuperAdminMeResponse>(
       '/api/v1/super-admin/auth/me'
+    );
+    return res.data;
+  },
+};
+
+export const superAdminOrgsApi = {
+  list: async (): Promise<ListOrganisationsResponse> => {
+    const res = await superAdminApi.get<ListOrganisationsResponse>(
+      '/api/v1/super-admin/organisations'
+    );
+    return res.data;
+  },
+  suggestShortName: async (schoolName: string): Promise<SuggestShortNameResponse> => {
+    const res = await superAdminApi.get<SuggestShortNameResponse>(
+      '/api/v1/super-admin/organisations/suggest-short-name',
+      { params: { schoolName } }
+    );
+    return res.data;
+  },
+  create: async (
+    input: CreateOrganisationInput
+  ): Promise<CreateOrganisationResponse> => {
+    const res = await superAdminApi.post<CreateOrganisationResponse>(
+      '/api/v1/super-admin/organisations',
+      input
     );
     return res.data;
   },

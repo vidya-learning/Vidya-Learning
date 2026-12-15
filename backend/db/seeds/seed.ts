@@ -137,19 +137,24 @@ const SEED_SCHOOLS: SeedSchool[] = [
 ];
 
 async function seedSchools(db: PoolClient) {
-  for (const s of SEED_SCHOOLS) {
+  for (let i = 0; i < SEED_SCHOOLS.length; i++) {
+    const s = SEED_SCHOOLS[i];
+    const orgCode = `ORG${String(i + 1).padStart(6, "0")}`;
     await db.query(
       `INSERT INTO "School"
-         ("id", "name", "udiseCode", "district", "mandal", "address", "updatedAt")
-       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamp)
+         ("id", "orgCode", "name", "udiseCode", "district", "mandal", "address", "board", "state", "isActive", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamp)
        ON CONFLICT ("id") DO UPDATE SET
+         "orgCode" = COALESCE("School"."orgCode", EXCLUDED."orgCode"),
          "name" = EXCLUDED."name",
          "udiseCode" = EXCLUDED."udiseCode",
          "district" = EXCLUDED."district",
          "mandal" = EXCLUDED."mandal",
          "address" = EXCLUDED."address",
+         "board" = COALESCE("School"."board", EXCLUDED."board"),
+         "state" = COALESCE("School"."state", EXCLUDED."state"),
          "updatedAt" = EXCLUDED."updatedAt"`,
-      [s.id, s.name, s.udiseCode, s.district, s.mandal, s.address, iso(new Date())]
+      [s.id, orgCode, s.name, s.udiseCode, s.district, s.mandal, s.address, "AP_STATE_BOARD", "Andhra Pradesh", true, iso(new Date())]
     );
   }
   console.log(`Seeded schools: ${SEED_SCHOOLS.length}`);

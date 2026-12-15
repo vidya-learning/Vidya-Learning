@@ -153,10 +153,14 @@ export class AdminAuthService {
       await this.db.tx(async (client) => {
         await client.query(
           `INSERT INTO "School"
-           ("id", "name", "udiseCode", "district", "mandal", "address",
+           ("id", "orgCode", "name", "udiseCode", "district", "mandal", "address",
             "createdAt", "updatedAt")
-         VALUES ($1, $2, $3, $4, $5, $6,
-                 (NOW() AT TIME ZONE 'UTC'), (NOW() AT TIME ZONE 'UTC'))`,
+         VALUES (
+           $1,
+           (SELECT 'ORG' || LPAD((COALESCE(MAX((regexp_match("orgCode", '^ORG([0-9]+)$'))[1]::int), 0) + 1)::text, 6, '0') FROM "School"),
+           $2, $3, $4, $5, $6,
+           (NOW() AT TIME ZONE 'UTC'), (NOW() AT TIME ZONE 'UTC')
+         )`,
           [
             schoolId,
             input.schoolName.trim(),
