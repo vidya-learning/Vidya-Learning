@@ -8,4 +8,5 @@
   SuperAdminLogin: undefined;
   SuperAdminHome: undefined;
   SuperAdminCreateOrganisation: undefined;
+  Attendance: undefined;
 };

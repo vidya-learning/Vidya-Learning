@@ -1,25 +1,23 @@
 name: Student Web CI
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "student-web/**"
-      - ".github/workflows/student-web-ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "student-web/**"
-      - ".github/workflows/student-web-ci.yml"
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-web-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   student-web:
+    name: student-web
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: student-web
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,15 +25,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: student-web/package-lock.json
+          node-version: '22'
 
       - name: Install dependencies
-        run: npm ci
+        working-directory: student-web
+        run: npm install --no-audit --no-fund
 
       - name: Lint
+        working-directory: student-web
         run: npm run lint
 
       - name: Build
+        working-directory: student-web
         run: npm run build

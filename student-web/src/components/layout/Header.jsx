@@ -3,6 +3,7 @@ import { NavLink, Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
+  CalendarCheck,
   Bookmark,
   Bell,
   HelpCircle,
@@ -22,6 +23,7 @@ import styles from './Header.css';
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/courses', label: 'Curriculum', icon: BookOpen },
+  { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/contact', label: 'Support', icon: HelpCircle },
