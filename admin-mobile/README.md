@@ -7,10 +7,9 @@ Expo / React Native admin app for **Admins / Principals**. Shares the student ap
 - **Admin signup** — registers a school/organisation and creates its first `ADMIN` account.
 - **Admin signin** — email/password login, rotating refresh tokens, persisted session.
 - **Admin dashboard** — organisation snapshot with placeholders for student/faculty/result/announcement actions (next iterations).
-- **Super Admin console** — separate sign-in for the single platform operator (hard-coded,
-  env-overridable account). It sits above organisations: manage schools, app settings and
-  security/audit events. The Super Admin never takes part in school activity; each
-  organisation's principal runs its students, faculty and results.
+- **Super Admin console** - separate sign-in for the single platform operator (hard-coded, env-overridable account). It sits above organisations. The Super Admin never takes part in school activity; each organisation's principal runs its students, faculty and results.
+  - **Create Organisation** (all fields required): full school name, short name (2-8 chars, `a-z0-9`, auto-suggested from school name and checked for availability; editable) used as the principal login id, principal name, school code, board (select **Other** to enter a custom board), district, state, mandal/block, address, pincode, contact email, contact phone.
+  - On create the backend assigns an internal `orgCode` (`ORG000001` format) and provisions the principal `ADMIN` account. The console shows the credentials to hand over: **User ID** `principal@<shortName>.org` and a one-time **temporary password** (principal signs in via the normal org sign-in and should change password after first login).
 
 ## Run
 

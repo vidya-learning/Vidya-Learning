@@ -96,6 +96,7 @@ The seed is idempotent: re-run `npm run db:seed` any time to refresh demo data.
 - **Student auth** — `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
 - **Admin auth** — `POST /admin/auth/signup`, `POST /admin/auth/login`, `POST /admin/auth/refresh`, `POST /admin/auth/logout`, `GET /admin/auth/me`
 - **Super admin auth** — `POST /super-admin/auth/login`, `GET /super-admin/auth/me` (single hard-coded platform operator)
+- **Super admin organisations** — `GET /super-admin/organisations`, `GET /super-admin/organisations/suggest-short-name?schoolName=...`, `POST /super-admin/organisations` (create organisation + provisions principal principal@<shortName>.org with one-time temp password)
 - **Students** — profile, onboarding, avatar, settings, reading progress, bookmarks
 - **Schools / curriculum** — school directory, classes → subjects → chapters → sections
 - **Learning** — sessions, doubts, tasks, glossary, gamification
