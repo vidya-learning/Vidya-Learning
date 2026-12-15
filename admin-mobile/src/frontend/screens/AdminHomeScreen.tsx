@@ -124,27 +124,6 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
         <View className="flex-row items-center justify-between mb-3">
           <Text className="font-manrope-bold text-base text-textPrimary">Quick Actions</Text>
         </View>
-        {user?.role === 'TEACHER' ? (
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('Attendance')}
-            activeOpacity={0.85}
-            className="rounded-2xl border border-primary/30 bg-palePeach px-4 py-4 mb-3 flex-row items-center justify-between"
-          >
-            <View className="flex-row items-center flex-1 pr-3" style={{ gap: 12 }}>
-              <View className="w-10 h-10 rounded-xl bg-white items-center justify-center">
-                <MaterialIcons name="fact-check" size={20} color={Colors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-manrope-bold text-sm text-textPrimary">Mark Attendance</Text>
-                <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
-                  Upload morning & afternoon class attendance
-                </Text>
-              </View>
-            </View>
-            <MaterialIcons name="chevron-right" size={20} color={Colors.primary} />
-          </TouchableOpacity>
-        ) : null}
         <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
           {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && action.role === 'TEACHER')).map((action) => (
             <TouchableOpacity

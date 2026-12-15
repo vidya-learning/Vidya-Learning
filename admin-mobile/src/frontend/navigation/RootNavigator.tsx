@@ -29,7 +29,10 @@ export const RootNavigator: React.FC = () => {
   const admin = useAdminAuth();
   const superAdmin = useSuperAdminAuth();
   const loading = admin.loading || superAdmin.loading;
-  const isTeacher = admin.user?.role === 'TEACHER';
+  const email = (admin.user?.email ?? '').trim().toLowerCase();
+  const isTeacher =
+    !email.startsWith('principal@') &&
+    (admin.user?.role === 'TEACHER' || email.startsWith('teacher'));
 
   return (
     <Stack.Navigator

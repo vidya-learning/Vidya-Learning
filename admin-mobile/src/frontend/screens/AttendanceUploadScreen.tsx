@@ -41,20 +41,6 @@ const formatDateLabel = (dateStr: string): string => {
   });
 };
 
-const statusBadge = (morning: boolean | null, afternoon: boolean | null) => {
-  if (morning === null && afternoon === null) {
-    return { label: 'Not Marked', bg: '#F3EDE9', text: Colors.textSecondary };
-  }
-  const count = (morning === true ? 1 : 0) + (afternoon === true ? 1 : 0);
-  if (count === 2) {
-    return { label: 'Present (1)', bg: Colors.successBg, text: Colors.success };
-  }
-  if (count === 1) {
-    return { label: 'Half Day (0.5)', bg: '#FEF3C7', text: '#B45309' };
-  }
-  return { label: 'Absent (0)', bg: Colors.errorBg, text: Colors.error };
-};
-
 export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [classes, setClasses] = useState<AttendanceClassItem[]>([]);
@@ -69,6 +55,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingRoster, setLoadingRoster] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -122,6 +109,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
 
   const selectClass = (classId: string) => {
     if (classId === selectedClassId) return;
+    setIsEditing(false);
     setLoadingRoster(true);
     setFeedback(null);
     setSelectedClassId(classId);
@@ -129,6 +117,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
 
   const selectSection = (sec: string) => {
     if (sec === section) return;
+    setIsEditing(false);
     setLoadingRoster(true);
     setFeedback(null);
     setSection(sec);
@@ -136,6 +125,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
 
   const updateDate = (nextDate: string) => {
     if (nextDate === date) return;
+    setIsEditing(false);
     setLoadingRoster(true);
     setFeedback(null);
     setDate(nextDate);
@@ -143,9 +133,21 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
 
   const selectSession = (nextSession: AttendanceSession) => {
     if (nextSession === session) return;
+    setIsEditing(false);
     setLoadingRoster(true);
     setFeedback(null);
     setSession(nextSession);
+  };
+
+  const cancelEdit = () => {
+    const reset: Record<string, boolean> = {};
+    for (const st of students) {
+      const currentVal = session === 'morning' ? st.morning : st.afternoon;
+      reset[st.studentId] = currentVal ?? true;
+    }
+    setMarks(reset);
+    setIsEditing(false);
+    setFeedback(null);
   };
 
   const setAll = (present: boolean) => {
@@ -159,6 +161,25 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
     setMarks((prev) => ({ ...prev, [studentId]: present }));
     setFeedback(null);
   };
+
+  const isSessionSubmitted = useMemo(
+    () =>
+      students.length > 0 &&
+      students.some((st) => (session === 'morning' ? st.morning : st.afternoon) !== null),
+    [students, session]
+  );
+
+  const morningDone = useMemo(
+    () => students.length > 0 && students.some((st) => st.morning !== null),
+    [students]
+  );
+
+  const afternoonDone = useMemo(
+    () => students.length > 0 && students.some((st) => st.afternoon !== null),
+    [students]
+  );
+
+  const isReadOnly = isSessionSubmitted && !isEditing;
 
   const presentCount = useMemo(
     () => students.filter((st) => marks[st.studentId] !== false).length,
@@ -183,9 +204,16 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
         ? res.students
         : res.students.filter((st) => (st.section || '').toUpperCase() === section);
       setStudents(updated);
+      const savedMarks: Record<string, boolean> = {};
+      for (const st of updated) {
+        const currentVal = session === 'morning' ? st.morning : st.afternoon;
+        savedMarks[st.studentId] = currentVal ?? true;
+      }
+      setMarks(savedMarks);
+      setIsEditing(false);
       setFeedback({
         type: 'ok',
-        text: `${session === 'morning' ? 'Morning' : 'Afternoon'} attendance saved for ${res.updatedCount} student(s).`,
+        text: `${session === 'morning' ? 'Morning' : 'Afternoon'} attendance submitted for ${res.updatedCount} student(s).`,
       });
     } catch (err) {
       setFeedback({ type: 'err', text: getApiErrorMessage(err) });
@@ -325,6 +353,7 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
           <View className="flex-row" style={{ gap: 8 }}>
             {(['morning', 'afternoon'] as const).map((item) => {
               const active = session === item;
+              const done = item === 'morning' ? morningDone : afternoonDone;
               return (
                 <TouchableOpacity
                   key={item}
@@ -347,6 +376,13 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
                   >
                     {item === 'morning' ? 'Morning (1st)' : 'Afternoon (1st)'}
                   </Text>
+                  {done ? (
+                    <MaterialIcons
+                      name="check-circle"
+                      size={14}
+                      color={active ? '#FFFFFF' : Colors.success}
+                    />
+                  ) : null}
                 </TouchableOpacity>
               );
             })}
@@ -377,24 +413,69 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         ) : null}
 
+        {!loadingRoster && isReadOnly ? (
+          <View className="mb-4 rounded-2xl border border-success/30 bg-successBg p-4">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center flex-1 pr-3" style={{ gap: 10 }}>
+                <View className="w-10 h-10 rounded-xl bg-white items-center justify-center">
+                  <MaterialIcons name="check-circle" size={22} color={Colors.success} />
+                </View>
+                <View className="flex-1">
+                  <Text className="font-manrope-extrabold text-sm text-textPrimary">
+                    {session === 'morning' ? 'Morning' : 'Afternoon'} Attendance Submitted
+                  </Text>
+                  <Text className="font-manrope-medium text-xs text-textSecondary mt-0.5">
+                    {presentCount} Present · {students.length - presentCount} Absent · {students.length} Total
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setIsEditing(true);
+                  setFeedback(null);
+                }}
+                activeOpacity={0.85}
+                className="px-3.5 py-2 rounded-xl bg-white border border-border flex-row items-center"
+                style={{ gap: 5 }}
+              >
+                <MaterialIcons name="edit" size={14} color={Colors.primary} />
+                <Text className="font-manrope-bold text-xs text-primary">Edit</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {!loadingRoster && isEditing ? (
+          <View className="mb-3 rounded-xl border border-primary/30 bg-palePeach px-3.5 py-2.5 flex-row items-center justify-between">
+            <Text className="font-manrope-bold text-xs text-primaryDark">
+              Editing {session === 'morning' ? 'Morning' : 'Afternoon'} Attendance
+            </Text>
+            <TouchableOpacity onPress={cancelEdit} activeOpacity={0.75}>
+              <Text className="font-manrope-bold text-xs text-textSecondary">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <View className="flex-row items-center justify-between mb-3">
           <Text className="font-manrope-bold text-sm text-textPrimary">
             Students ({presentCount}/{students.length} present)
           </Text>
-          <View className="flex-row" style={{ gap: 6 }}>
-            <TouchableOpacity
-              onPress={() => setAll(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-successBg border border-success/30"
-            >
-              <Text className="font-manrope-bold text-[11px] text-success">All Present</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setAll(false)}
-              className="px-2.5 py-1.5 rounded-lg bg-errorBg border border-error/30"
-            >
-              <Text className="font-manrope-bold text-[11px] text-error">All Absent</Text>
-            </TouchableOpacity>
-          </View>
+          {!isReadOnly ? (
+            <View className="flex-row" style={{ gap: 6 }}>
+              <TouchableOpacity
+                onPress={() => setAll(true)}
+                className="px-2.5 py-1.5 rounded-lg bg-successBg border border-success/30"
+              >
+                <Text className="font-manrope-bold text-[11px] text-success">All Present</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setAll(false)}
+                className="px-2.5 py-1.5 rounded-lg bg-errorBg border border-error/30"
+              >
+                <Text className="font-manrope-bold text-[11px] text-error">All Absent</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
         {loadingRoster ? (
@@ -420,34 +501,20 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
               const isPresent = marks[st.studentId] ?? true;
               const previewMorning = session === 'morning' ? isPresent : st.morning;
               const previewAfternoon = session === 'afternoon' ? isPresent : st.afternoon;
-              const badge = statusBadge(previewMorning, previewAfternoon);
               return (
                 <View
                   key={st.studentId}
                   className="rounded-2xl border border-border bg-white p-3.5"
                 >
-                  <View className="flex-row items-center justify-between mb-2.5">
-                    <View className="flex-1 pr-2">
-                      <Text className="font-manrope-bold text-sm text-textPrimary">
-                        {st.name}
-                      </Text>
-                      <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
-                        {st.rollNumber ? `Roll ${st.rollNumber}` : 'No Roll'}
-                        {st.section ? ` · Sec ${st.section}` : ''}
-                        {st.schoolName ? ` · ${st.schoolName}` : ''}
-                      </Text>
-                    </View>
-                    <View
-                      className="px-2.5 py-1 rounded-full"
-                      style={{ backgroundColor: badge.bg }}
-                    >
-                      <Text
-                        className="font-manrope-bold text-[10px]"
-                        style={{ color: badge.text }}
-                      >
-                        {badge.label}
-                      </Text>
-                    </View>
+                  <View className="mb-2.5">
+                    <Text className="font-manrope-bold text-sm text-textPrimary">
+                      {st.name}
+                    </Text>
+                    <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+                      {st.rollNumber ? `Roll ${st.rollNumber}` : 'No Roll'}
+                      {st.section ? ` · Sec ${st.section}` : ''}
+                      {st.schoolName ? ` · ${st.schoolName}` : ''}
+                    </Text>
                   </View>
 
                   <View className="flex-row items-center justify-between pt-2 border-t border-border/70">
@@ -455,42 +522,60 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
                       M: {previewMorning === null ? '—' : previewMorning ? 'P' : 'A'} · A:{' '}
                       {previewAfternoon === null ? '—' : previewAfternoon ? 'P' : 'A'}
                     </Text>
-                    <View className="flex-row" style={{ gap: 8 }}>
-                      <TouchableOpacity
-                        onPress={() => toggleStudent(st.studentId, true)}
-                        activeOpacity={0.8}
-                        className={`px-3.5 py-1.5 rounded-xl border ${
+                    {isReadOnly ? (
+                      <View
+                        className={`px-3 py-1 rounded-xl border ${
                           isPresent
-                            ? 'bg-success border-success'
-                            : 'bg-white border-border'
+                            ? 'bg-successBg border-success/30'
+                            : 'bg-errorBg border-error/30'
                         }`}
                       >
                         <Text
                           className={`font-manrope-bold text-xs ${
-                            isPresent ? 'text-white' : 'text-textSecondary'
+                            isPresent ? 'text-success' : 'text-error'
                           }`}
                         >
-                          Present
+                          {isPresent ? 'Present' : 'Absent'}
                         </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => toggleStudent(st.studentId, false)}
-                        activeOpacity={0.8}
-                        className={`px-3.5 py-1.5 rounded-xl border ${
-                          !isPresent
-                            ? 'bg-error border-error'
-                            : 'bg-white border-border'
-                        }`}
-                      >
-                        <Text
-                          className={`font-manrope-bold text-xs ${
-                            !isPresent ? 'text-white' : 'text-textSecondary'
+                      </View>
+                    ) : (
+                      <View className="flex-row" style={{ gap: 8 }}>
+                        <TouchableOpacity
+                          onPress={() => toggleStudent(st.studentId, true)}
+                          activeOpacity={0.8}
+                          className={`px-3.5 py-1.5 rounded-xl border ${
+                            isPresent
+                              ? 'bg-success border-success'
+                              : 'bg-white border-border'
                           }`}
                         >
-                          Absent
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                          <Text
+                            className={`font-manrope-bold text-xs ${
+                              isPresent ? 'text-white' : 'text-textSecondary'
+                            }`}
+                          >
+                            Present
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => toggleStudent(st.studentId, false)}
+                          activeOpacity={0.8}
+                          className={`px-3.5 py-1.5 rounded-xl border ${
+                            !isPresent
+                              ? 'bg-error border-error'
+                              : 'bg-white border-border'
+                          }`}
+                        >
+                          <Text
+                            className={`font-manrope-bold text-xs ${
+                              !isPresent ? 'text-white' : 'text-textSecondary'
+                            }`}
+                          >
+                            Absent
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 </View>
               );
@@ -498,24 +583,28 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         )}
 
-        <TouchableOpacity
-          onPress={() => void handleSave()}
-          disabled={saving || students.length === 0}
-          activeOpacity={0.85}
-          className="h-12 rounded-xl bg-primary items-center justify-center flex-row"
-          style={{ opacity: saving || students.length === 0 ? 0.6 : 1, gap: 8 }}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <>
-              <MaterialIcons name="cloud-upload" size={18} color="#FFFFFF" />
-              <Text className="font-manrope-bold text-sm text-white">
-                Upload {session === 'morning' ? 'Morning' : 'Afternoon'} Attendance
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {!isReadOnly ? (
+          <TouchableOpacity
+            onPress={() => void handleSave()}
+            disabled={saving || students.length === 0}
+            activeOpacity={0.85}
+            className="h-12 rounded-xl bg-primary items-center justify-center flex-row"
+            style={{ opacity: saving || students.length === 0 ? 0.6 : 1, gap: 8 }}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <MaterialIcons name="cloud-upload" size={18} color="#FFFFFF" />
+                <Text className="font-manrope-bold text-sm text-white">
+                  {isEditing
+                    ? `Save Updated ${session === 'morning' ? 'Morning' : 'Afternoon'} Attendance`
+                    : `Upload ${session === 'morning' ? 'Morning' : 'Afternoon'} Attendance`}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
     </View>
   );
