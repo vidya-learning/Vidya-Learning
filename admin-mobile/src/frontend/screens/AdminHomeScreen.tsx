@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  RefreshControl,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -11,6 +12,8 @@ import Colors from '../constants/colors';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
+import { useFocusEffect } from '@react-navigation/native';
+import { managementClient } from '../../backend/api/managementClient';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -20,10 +23,13 @@ const QUICK_ACTIONS: {
   caption: string;
   role?: 'STUDENT' | 'TEACHER';
   screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials' | 'Management';
+  mode?: 'curriculum' | 'school';
 }[] = [
   { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
   { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
   { icon: 'manage-accounts', label: 'Manage School', caption: 'Accounts, classes & faculty assignments', screen: 'Management' },
+  { icon: 'account-tree', label: 'Class & Subjects', caption: 'Manage classes, sections and subjects', screen: 'Management', mode: 'curriculum' },
+  { icon: 'domain', label: 'School Profile', caption: 'Edit organisation details', screen: 'Management', mode: 'school' },
   { icon: 'assignment', label: 'Results', caption: 'Upload & publish marks', screen: 'Results' },
   { icon: 'campaign', label: 'Announcements', caption: 'Notify the school', screen: 'Announcements' },
   { icon: 'forum', label: 'Doubts', caption: 'Answer student questions', screen: 'Doubts' },
@@ -35,8 +41,23 @@ const QUICK_ACTIONS: {
 export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList, 'Home'>> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAdminAuth();
+  const [stats, setStats] = useState({ students: 0, faculty: 0, classes: 0 });
+  const [loadingStats, setLoadingStats] = useState(false);
 
   const school = user?.school;
+  const loadStats = useCallback(async () => {
+    if (user?.role !== 'ADMIN') return;
+    setLoadingStats(true);
+    try {
+      setStats(await managementClient(false).dashboard());
+    } catch {
+      // Keep the dashboard usable if the counts endpoint is temporarily unavailable.
+    } finally {
+      setLoadingStats(false);
+    }
+  }, [user?.role]);
+
+  useFocusEffect(useCallback(() => { void loadStats(); }, [loadStats]));
   const initials = (user?.name || 'A')
     .split(' ')
     .filter(Boolean)
@@ -47,6 +68,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
   return (
     <View className="flex-1 bg-white">
       <ScrollView
+        refreshControl={<RefreshControl refreshing={loadingStats} onRefresh={() => void loadStats()} tintColor={Colors.primary} />}
         contentContainerStyle={{
           paddingTop: Math.max(insets.top, 20),
           paddingBottom: Math.max(insets.bottom, 28),
@@ -110,9 +132,9 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
         {/* Stats */}
         <View className="flex-row mb-5" style={{ gap: 10 }}>
           {[
-            { label: 'Students', value: '—' },
-            { label: 'Faculty', value: '—' },
-            { label: 'Classes', value: '—' },
+            { label: 'Students', value: String(stats.students) },
+            { label: 'Faculty', value: String(stats.faculty) },
+            { label: 'Classes', value: String(stats.classes) },
           ].map((stat) => (
             <View
               key={stat.label}
@@ -131,13 +153,14 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
           <Text className="font-manrope-bold text-base text-textPrimary">Quick Actions</Text>
         </View>
         <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
-          {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && action.role === 'TEACHER')).map((action) => (
+          {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && (action.role === 'TEACHER' || action.mode))).map((action) => (
             <TouchableOpacity
               key={action.label}
               accessibilityRole="button"
               disabled={(!action.role && !action.screen) || !school}
               onPress={() => {
                 if (action.role) navigation.navigate('AddAccount', { role: action.role });
+                else if (action.screen === 'Management') navigation.navigate('Management', { mode: action.mode });
                 else if (action.screen) navigation.navigate(action.screen);
               }}
               className="rounded-2xl border border-border bg-white px-4 py-4"
