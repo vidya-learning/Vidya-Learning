@@ -5,7 +5,8 @@ import { newId } from "../../common/ids";
 import type { JwtPayload } from "../auth/jwt";
 import { SUPER_ADMIN_SUBJECT } from "../super-admin/super-admin.config";
 import { AccessService } from "./access.service";
-import type { AccountQuery, AccountUpdate, AssignmentInput } from "./dto/management.schemas";
+import type { AccountQuery, AccountUpdate, AssignmentInput, UpdateSchoolInput, CreateClassInput, UpdateClassInput,
+  CreateSectionInput, CreateSubjectInput, UpdateSubjectInput } from "./dto/management.schemas";
 
 @Injectable()
 export class ManagementService {
@@ -34,13 +35,131 @@ export class ManagementService {
 
   async options(actor: JwtPayload, requested?: string) {
     const schoolId = await this.school(actor, requested);
-    const [classes, subjects, teachers] = await Promise.all([
-      this.db.query(`SELECT id, title, grade FROM "SchoolClass" ORDER BY grade`),
-      this.db.query(`SELECT id, name, "classId" FROM "Subject" ORDER BY "order", name`),
+    const [classes, subjects, teachers, sections] = await Promise.all([
+      this.db.query(`SELECT id, title, grade FROM "SchoolClass"
+        WHERE "schoolId" IS NULL OR "schoolId"=$1 ORDER BY grade,title,id`, [schoolId]),
+      this.db.query(`SELECT id, name, "classId" FROM "Subject"
+        WHERE "schoolId" IS NULL OR "schoolId"=$1 ORDER BY "order",name,id`, [schoolId]),
       this.db.query(`SELECT u.id, u.name FROM "User" u JOIN "AdminProfile" p ON p."userId"=u.id
         WHERE p."schoolId"=$1 AND u.role='TEACHER' AND u."isActive" ORDER BY u.name`, [schoolId]),
+      this.db.query(`SELECT "id","classId","name" FROM "SchoolSection"
+        WHERE "schoolId"=$1 ORDER BY "classId","name"`, [schoolId]),
     ]);
-    return { classes: classes.rows, subjects: subjects.rows, teachers: teachers.rows };
+    return { classes: classes.rows, subjects: subjects.rows, teachers: teachers.rows, sections: sections.rows };
+  }
+
+  async dashboard(actor: JwtPayload) {
+    const schoolId = await this.school(actor);
+    const [students, faculty, classes] = await Promise.all([
+      this.db.queryOne<{ count: number }>(`SELECT COUNT(*)::int AS count FROM "StudentProfile" sp
+        WHERE sp."schoolId"=$1`, [schoolId]),
+      this.db.queryOne<{ count: number }>(`SELECT COUNT(*)::int AS count FROM "AdminProfile" ap
+        JOIN "User" u ON u.id=ap."userId" WHERE ap."schoolId"=$1 AND u.role='TEACHER' AND u."isActive"`, [schoolId]),
+      this.db.queryOne<{ count: number }>(`SELECT COUNT(*)::int AS count FROM "SchoolClass"
+        WHERE "schoolId" IS NULL OR "schoolId"=$1`, [schoolId]),
+    ]);
+    return { students: students?.count ?? 0, faculty: faculty?.count ?? 0, classes: classes?.count ?? 0 };
+  }
+
+  async schoolProfile(actor: JwtPayload) {
+    const schoolId = await this.school(actor);
+    return this.db.queryOne(`SELECT "id","orgCode","name","udiseCode","board","principalName","contactEmail","contactPhone",
+      "district","mandal","address","state","pincode","isActive","createdAt","updatedAt"
+      FROM "School" WHERE "id"=$1`, [schoolId]);
+  }
+
+  async updateSchoolProfile(actor: JwtPayload, input: UpdateSchoolInput) {
+    const schoolId = await this.school(actor);
+    try {
+      await this.db.query(`UPDATE "School" SET "name"=$2,"udiseCode"=$3,"board"=COALESCE($4,"board"),
+        "district"=$5,"mandal"=$6,"address"=$7,"state"=$8,"pincode"=$9,
+        "contactEmail"=NULLIF($10,''),"contactPhone"=$11,"updatedAt"=${SQL_NOW_UTC}
+        WHERE "id"=$1`, [schoolId, input.name, input.udiseCode, input.board ?? null, input.district,
+        input.mandal ?? null, input.address ?? null, input.state ?? null, input.pincode ?? null,
+        input.contactEmail ?? '', input.contactPhone ?? null]);
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new ConflictException({ error: "School code already in use" });
+      throw error;
+    }
+    return this.schoolProfile(actor);
+  }
+
+  async createClass(actor: JwtPayload, input: CreateClassInput) {
+    const schoolId = await this.school(actor);
+    const id = newId();
+    await this.db.query(`INSERT INTO "SchoolClass"("id","grade","title","subtitle","badge","schoolId","updatedAt")
+      VALUES($1,$2,$3,$4,$5,$6,${SQL_NOW_UTC})`, [id, input.grade, input.title,
+      input.subtitle ?? '', input.badge ?? '', schoolId]);
+    return this.db.queryOne(`SELECT "id","grade","title","subtitle","badge" FROM "SchoolClass" WHERE "id"=$1`, [id]);
+  }
+
+  async updateClass(actor: JwtPayload, id: string, input: UpdateClassInput) {
+    const schoolId = await this.school(actor);
+    const row = await this.db.queryOne<{ schoolId: string | null }>(`SELECT "schoolId" FROM "SchoolClass" WHERE "id"=$1`, [id]);
+    if (!row || row.schoolId !== schoolId) throw new NotFoundException({ error: "Class not found in this school" });
+    await this.db.query(`UPDATE "SchoolClass" SET "grade"=COALESCE($2,"grade"),"title"=COALESCE($3,"title"),
+      "subtitle"=COALESCE($4,"subtitle"),"badge"=COALESCE($5,"badge"),"updatedAt"=${SQL_NOW_UTC} WHERE "id"=$1`,
+      [id, input.grade ?? null, input.title ?? null, input.subtitle ?? null, input.badge ?? null]);
+    return this.db.queryOne(`SELECT "id","grade","title","subtitle","badge" FROM "SchoolClass" WHERE "id"=$1`, [id]);
+  }
+
+  async deleteClass(actor: JwtPayload, id: string) {
+    const schoolId = await this.school(actor);
+    const row = await this.db.queryOne<{ schoolId: string | null }>(`SELECT "schoolId" FROM "SchoolClass" WHERE "id"=$1`, [id]);
+    if (!row || row.schoolId !== schoolId) throw new NotFoundException({ error: "Class not found in this school" });
+    await this.db.query(`DELETE FROM "SchoolClass" WHERE "id"=$1`, [id]);
+    return { success: true };
+  }
+
+  async createSection(actor: JwtPayload, input: CreateSectionInput) {
+    const schoolId = await this.school(actor);
+    const cls = await this.db.queryOne<{ id: string }>(`SELECT "id" FROM "SchoolClass"
+      WHERE "id"=$1 AND ("schoolId" IS NULL OR "schoolId"=$2)`, [input.classId, schoolId]);
+    if (!cls) throw new BadRequestException({ error: "Class not found in this school" });
+    const id = newId();
+    try {
+      await this.db.query(`INSERT INTO "SchoolSection"("id","schoolId","classId","name","updatedAt")
+        VALUES($1,$2,$3,$4,${SQL_NOW_UTC})`, [id, schoolId, input.classId, input.name]);
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new ConflictException({ error: "Section already exists" });
+      throw error;
+    }
+    return this.db.queryOne(`SELECT "id","classId","name" FROM "SchoolSection" WHERE "id"=$1`, [id]);
+  }
+
+  async deleteSection(actor: JwtPayload, id: string) {
+    const schoolId = await this.school(actor);
+    const deleted = await this.db.query(`DELETE FROM "SchoolSection" WHERE "id"=$1 AND "schoolId"=$2`, [id, schoolId]);
+    if (!deleted.rowCount) throw new NotFoundException({ error: "Section not found in this school" });
+    return { success: true };
+  }
+
+  async createSubject(actor: JwtPayload, input: CreateSubjectInput) {
+    const schoolId = await this.school(actor);
+    const cls = await this.db.queryOne<{ id: string }>(`SELECT "id" FROM "SchoolClass"
+      WHERE "id"=$1 AND ("schoolId" IS NULL OR "schoolId"=$2)`, [input.classId, schoolId]);
+    if (!cls) throw new BadRequestException({ error: "Class not found in this school" });
+    const id = newId();
+    await this.db.query(`INSERT INTO "Subject"("id","classId","name","description","schoolId","updatedAt")
+      VALUES($1,$2,$3,$4,$5,${SQL_NOW_UTC})`, [id, input.classId, input.name, input.description ?? null, schoolId]);
+    return this.db.queryOne(`SELECT "id","classId","name","description" FROM "Subject" WHERE "id"=$1`, [id]);
+  }
+
+  async updateSubject(actor: JwtPayload, id: string, input: UpdateSubjectInput) {
+    const schoolId = await this.school(actor);
+    const row = await this.db.queryOne<{ schoolId: string | null }>(`SELECT "schoolId" FROM "Subject" WHERE "id"=$1`, [id]);
+    if (!row || row.schoolId !== schoolId) throw new NotFoundException({ error: "Subject not found in this school" });
+    await this.db.query(`UPDATE "Subject" SET "name"=COALESCE($2,"name"),"description"=COALESCE($3,"description"),
+      "updatedAt"=${SQL_NOW_UTC} WHERE "id"=$1`, [id, input.name ?? null, input.description ?? null]);
+    return this.db.queryOne(`SELECT "id","classId","name","description" FROM "Subject" WHERE "id"=$1`, [id]);
+  }
+
+  async deleteSubject(actor: JwtPayload, id: string) {
+    const schoolId = await this.school(actor);
+    const row = await this.db.queryOne<{ schoolId: string | null }>(`SELECT "schoolId" FROM "Subject" WHERE "id"=$1`, [id]);
+    if (!row || row.schoolId !== schoolId) throw new NotFoundException({ error: "Subject not found in this school" });
+    await this.db.query(`DELETE FROM "Subject" WHERE "id"=$1`, [id]);
+    return { success: true };
   }
 
   async accounts(actor: JwtPayload, q: AccountQuery) {

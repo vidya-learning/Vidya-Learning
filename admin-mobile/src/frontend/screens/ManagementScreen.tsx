@@ -10,8 +10,8 @@ import { superAdminOrgsApi } from '../../backend/api/superAdminClient';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Management'>;
-type Mode = 'accounts' | 'assignments' | 'settings' | 'events';
-const emptyOptions: Options = { classes: [], subjects: [], teachers: [] };
+type Mode = 'accounts' | 'assignments' | 'curriculum' | 'school' | 'settings' | 'events';
+const emptyOptions: Options = { classes: [], subjects: [], teachers: [], sections: [] };
 
 const Choice = ({ label, selected, onPress, disabled = false }: {
   label: string; selected?: boolean; onPress: () => void; disabled?: boolean;
@@ -47,10 +47,38 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [classGrade, setClassGrade] = useState('');
+  const [classTitle, setClassTitle] = useState('');
+  const [sectionName, setSectionName] = useState('');
+  const [subjectName, setSubjectName] = useState('');
+  const [subjectDescription, setSubjectDescription] = useState('');
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolCode, setSchoolCode] = useState('');
+  const [board, setBoard] = useState('');
+  const [district, setDistrict] = useState('');
+  const [mandal, setMandal] = useState('');
+  const [address, setAddress] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const schoolScope = !platform || Boolean(schoolId);
   const scoped = mode === 'accounts' || mode === 'assignments';
+
+  useEffect(() => {
+    if (platform || mode !== 'school') return;
+    let active = true;
+    client.school().then(profile => {
+      if (!active) return;
+      setSchoolName(profile.name ?? ''); setSchoolCode(profile.udiseCode ?? ''); setBoard(profile.board ?? '');
+      setDistrict(profile.district ?? ''); setMandal(profile.mandal ?? ''); setAddress(profile.address ?? '');
+      setStateName(profile.state ?? ''); setPincode(profile.pincode ?? ''); setContactEmail(profile.contactEmail ?? '');
+      setContactPhone(profile.contactPhone ?? '');
+    }).catch(err => { if (active) setError(getApiErrorMessage(err)); });
+    return () => { active = false; };
+  }, [client, mode, platform]);
 
   useEffect(() => {
     if (!platform) return;
@@ -77,6 +105,8 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
       classId: classFilter || undefined, search: searchFilter || undefined, page,
     }) } as const;
     if (mode === 'assignments') return { mode, data: await client.assignments(schoolId || undefined) } as const;
+    if (mode === 'curriculum') return { mode, data: await client.options(schoolId || undefined) } as const;
+    if (mode === 'school') return { mode, data: await client.school() } as const;
     if (mode === 'settings') return { mode, data: await client.settings() } as const;
     return { mode, data: await client.events(page, outcome || undefined) } as const;
   }, [client, mode, schoolScope, schoolId, role, classFilter, searchFilter, page, outcome]);
@@ -85,6 +115,7 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!result) return;
     if (result.mode === 'accounts') { setAccounts(result.data.items); setTotal(result.data.total); }
     if (result.mode === 'assignments') setAssignments(result.data);
+    if (result.mode === 'curriculum') setOptions(result.data);
     if (result.mode === 'events') { setEvents(result.data.items); setTotal(result.data.total); }
     if (result.mode === 'settings') setEnabled(result.data.organisationSignupEnabled);
   }, []);
@@ -120,7 +151,7 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
   return (
     <StaffFormLayout title={platform ? 'Platform Management' : 'School Management'} onBack={() => navigation.goBack()}>
       <View className="flex-row flex-wrap">
-        {(['accounts', 'assignments', ...(platform ? ['settings', 'events'] : [])] as Mode[]).map(item => (
+        {(['accounts', 'assignments', ...(platform ? ['settings', 'events'] : ['curriculum', 'school'])] as Mode[]).map(item => (
           <Choice key={item} label={item.toUpperCase()} selected={mode === item} disabled={busy}
             onPress={() => { setMode(item); setPage(1); setEditing(null); setPassword(''); setSuccess(''); }} />
         ))}
@@ -215,6 +246,59 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>)}
         </View>
       ) : null}
+      {mode === 'curriculum' && !platform ? <View>
+        <Text className="text-textSecondary mb-4">Manage the classes, sections and subjects used by your school. Existing platform curriculum remains available.</Text>
+        <Text className="font-manrope-bold mb-2">Add class</Text>
+        <FormField label="Grade (1–20)" value={classGrade} onChangeText={setClassGrade} icon="numbers" keyboardType="number-pad" />
+        <FormField label="Class title" value={classTitle} onChangeText={setClassTitle} icon="class" />
+        <Choice label="Create class" disabled={busy || !classGrade || !classTitle} onPress={() => void run(() => client.createClass({
+          grade: Number(classGrade), title: classTitle.trim(), subtitle: `Grade ${classGrade}`,
+        }), 'Class created.')} />
+        <Text className="font-manrope-bold mt-4 mb-2">Sections</Text>
+        <Text className="font-manrope-bold">Class</Text>
+        <View className="flex-row flex-wrap">{options.classes.map(c => <Choice key={c.id} label={c.title} selected={classId === c.id}
+          onPress={() => { setClassId(c.id); setSubjectId(''); }} />)}</View>
+        <FormField label="Section name" value={sectionName} onChangeText={setSectionName} icon="groups" />
+        <Choice label="Add section" disabled={busy || !classId || !sectionName} onPress={() => void run(() => client.createSection({ classId, name: sectionName.trim() }), 'Section added.')} />
+        {options.sections.filter(section => section.classId === classId).map(section => <View key={section.id} className="border border-border rounded-xl p-3 mb-2 flex-row items-center justify-between">
+          <Text className="font-manrope-bold">Section {section.name}</Text>
+          <Choice label="Remove" disabled={busy} onPress={() => void run(() => client.deleteSection(section.id), 'Section removed.')} />
+        </View>)}
+        <Text className="font-manrope-bold mt-4 mb-2">Subjects</Text>
+        <FormField label="Subject name" value={subjectName} onChangeText={setSubjectName} icon="menu-book" />
+        <FormField label="Description (optional)" value={subjectDescription} onChangeText={setSubjectDescription} icon="description" optional />
+        <Choice label="Add subject" disabled={busy || !classId || !subjectName} onPress={() => void run(() => client.createSubject({ classId, name: subjectName.trim(), description: subjectDescription.trim() || undefined }), 'Subject added.')} />
+        {options.subjects.filter(subject => subject.classId === classId).map(subject => <View key={subject.id} className="border border-border rounded-xl p-3 mb-2 flex-row items-center justify-between">
+          <Text className="font-manrope-bold flex-1">{subject.name}</Text>
+          <Choice label="Remove" disabled={busy} onPress={() => void run(() => client.deleteSubject(subject.id), 'Subject removed.')} />
+        </View>)}
+        <Text className="font-manrope-bold mt-4 mb-2">School classes</Text>
+        {options.classes.map(c => <View key={c.id} className="border border-border rounded-xl p-3 mb-2 flex-row items-center justify-between">
+          <Text className="font-manrope-bold flex-1">{c.title}</Text>
+          <Choice label="Remove" disabled={busy} onPress={() => void run(() => client.deleteClass(c.id), 'Class removed.')} />
+        </View>)}
+      </View> : null}
+      {mode === 'school' && !platform ? <View>
+        <Text className="text-textSecondary mb-4">Update the organisation details shown to staff and students.</Text>
+        <FormField label="School name" value={schoolName} onChangeText={setSchoolName} icon="domain" />
+        <FormField label="School code / UDISE" value={schoolCode} onChangeText={setSchoolCode} icon="badge" />
+        <FormField label="Board" value={board} onChangeText={setBoard} icon="account-balance" optional />
+        <FormField label="District" value={district} onChangeText={setDistrict} icon="location-city" />
+        <FormField label="Mandal" value={mandal} onChangeText={setMandal} icon="place" optional />
+        <FormField label="Address" value={address} onChangeText={setAddress} icon="home" optional />
+        <FormField label="State" value={stateName} onChangeText={setStateName} icon="map" optional />
+        <FormField label="Pincode" value={pincode} onChangeText={setPincode} icon="pin-drop" optional />
+        <FormField label="Contact email" value={contactEmail} onChangeText={setContactEmail} icon="email" keyboardType="email-address" optional />
+        <FormField label="Contact phone" value={contactPhone} onChangeText={setContactPhone} icon="phone" keyboardType="phone-pad" optional />
+        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void run(() => client.updateSchool({
+          name: schoolName.trim(), udiseCode: schoolCode.trim(), board: board.trim() || undefined,
+          district: district.trim(), mandal: mandal.trim() || undefined, address: address.trim() || undefined,
+          state: stateName.trim() || undefined, pincode: pincode.trim() || undefined,
+          contactEmail: contactEmail.trim() || undefined, contactPhone: contactPhone.trim() || undefined,
+        }), 'School profile updated.')} className="h-12 rounded-xl bg-primary items-center justify-center mb-3">
+          {busy ? <ActivityIndicator color="white" /> : <Text className="font-manrope-bold text-white">Save School Profile</Text>}
+        </TouchableOpacity>
+      </View> : null}
       {mode === 'settings' && platform ? <View>
         <Text className="font-manrope-bold mb-2">Organisation self-signup</Text>
         <Text className="text-textSecondary mb-3">Controls whether principals can register their own school. Super Admin organisation provisioning remains available.</Text>

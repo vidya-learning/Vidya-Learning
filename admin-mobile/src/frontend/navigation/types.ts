@@ -14,5 +14,5 @@ export type RootStackParamList = {
   Doubts: undefined;
   Activities: undefined;
   Materials: undefined;
-  Management: { mode?: 'accounts' | 'assignments' | 'settings' | 'events' } | undefined;
+  Management: { mode?: 'accounts' | 'assignments' | 'curriculum' | 'school' | 'settings' | 'events' } | undefined;
 };

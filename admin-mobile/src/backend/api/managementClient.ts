@@ -13,6 +13,13 @@ export type Options = {
   classes: { id: string; title: string; grade: number }[];
   subjects: { id: string; name: string; classId: string }[];
   teachers: { id: string; name: string }[];
+  sections: { id: string; classId: string; name: string }[];
+};
+export type SchoolProfile = {
+  id: string; orgCode: string; name: string; udiseCode: string; board: string | null;
+  principalName: string | null; contactEmail: string | null; contactPhone: string | null;
+  district: string; mandal: string | null; address: string | null; state: string | null;
+  pincode: string | null; isActive: boolean; createdAt: string; updatedAt: string;
 };
 export type SecurityEvent = {
   id: string; actor_id: string | null; actor_role: string | null; actorName: string | null;
@@ -22,6 +29,9 @@ const base = '/api/v1/management';
 export const managementClient = (platform: boolean) => {
   const client = platform ? superAdminApi : api;
   return {
+    dashboard: async () => (await api.get<{ students: number; faculty: number; classes: number }>(`${base}/dashboard`)).data,
+    school: async () => (await api.get<SchoolProfile>(`${base}/school`)).data,
+    updateSchool: async (input: Partial<SchoolProfile>) => client.patch(`${base}/school`, input),
     options: async (schoolId?: string) => (await client.get<Options>(`${base}/options`, { params: { schoolId } })).data,
     accounts: async (params: { schoolId?: string; role?: string; classId?: string; search?: string; page: number }) =>
       (await client.get<{ items: ManagedAccount[]; total: number }>(`${base}/accounts`, { params })).data,
@@ -34,6 +44,19 @@ export const managementClient = (platform: boolean) => {
     assign: async (input: { schoolId?: string; teacherId: string; classId: string; subjectId: string }) =>
       client.post(`${base}/assignments`, input),
     unassign: async (id: string) => client.delete(`${base}/assignments/${encodeURIComponent(id)}`),
+    createClass: async (input: { grade: number; title: string; subtitle?: string; badge?: string }) =>
+      client.post(`${base}/curriculum/classes`, input),
+    updateClass: async (id: string, input: { grade?: number; title?: string; subtitle?: string; badge?: string }) =>
+      client.patch(`${base}/curriculum/classes/${encodeURIComponent(id)}`, input),
+    deleteClass: async (id: string) => client.delete(`${base}/curriculum/classes/${encodeURIComponent(id)}`),
+    createSection: async (input: { classId: string; name: string }) =>
+      client.post(`${base}/curriculum/sections`, input),
+    deleteSection: async (id: string) => client.delete(`${base}/curriculum/sections/${encodeURIComponent(id)}`),
+    createSubject: async (input: { classId: string; name: string; description?: string }) =>
+      client.post(`${base}/curriculum/subjects`, input),
+    updateSubject: async (id: string, input: { name?: string; description?: string }) =>
+      client.patch(`${base}/curriculum/subjects/${encodeURIComponent(id)}`, input),
+    deleteSubject: async (id: string) => client.delete(`${base}/curriculum/subjects/${encodeURIComponent(id)}`),
     settings: async () => (await client.get<{ organisationSignupEnabled: boolean }>(`${base}/settings`)).data,
     saveSettings: async (organisationSignupEnabled: boolean) => client.patch(`${base}/settings`, { organisationSignupEnabled }),
     events: async (page: number, outcome?: string) =>
