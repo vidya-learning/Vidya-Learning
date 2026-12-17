@@ -26,7 +26,13 @@
    ```bash
    npm run dev
    ```
-   Verify `GET http://127.0.0.1:4000/health/db` returns `{"status":"ok","database":"up"}`.
+   This runs two processes: the Student API on `:4000` and the Admin API on
+   `:4100` (gRPC on `:50051` and `:50052`). Use `npm run dev:student`,
+   `npm run dev:admin` or `npm run dev:legacy` to run a single process.
+   Verify `GET http://127.0.0.1:4000/health/db` and
+   `GET http://127.0.0.1:4100/health/db` both return `{"status":"ok","database":"up"}`.
+
+See [services.md](./services.md) for the split backend architecture and gRPC contracts.
 
 ## Quality Checks
 

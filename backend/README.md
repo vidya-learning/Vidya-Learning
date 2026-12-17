@@ -9,8 +9,15 @@ cp .env.example .env
 npm install
 npm run db:migrate
 npm run db:seed
-npm run dev          # http://localhost:4000 (Swagger at /docs)
+npm run dev          # Student API :4000 + Admin API :4100 (Swagger at /docs)
 ```
+
+Or run one service at a time: `npm run dev:student`, `npm run dev:admin`, or
+`npm run dev:legacy` (combined single process on `:4000`).
+
+Both services share PostgreSQL and talk to each other over internal gRPC
+(`:50051` student ProgressService, `:50052` admin ContentService). See
+[`docs/services.md`](docs/services.md) for the split architecture and env vars.
 
 Or launch full local stack (PostgreSQL + migrate + seed + API + pgweb + student-mobile Expo):
 ```bash
@@ -21,8 +28,14 @@ npm run stack
 
 ```bash
 npm run build
-npm start
+npm run start         # student API + admin API as two processes
+npm run start:student # student API only (:4000, gRPC :50051)
+npm run start:admin   # admin API only (:4100, gRPC :50052)
+npm run start:legacy  # legacy combined API (:4000)
 ```
+
+Container images: `Dockerfile.student` and `Dockerfile.admin` (`Dockerfile` is
+the legacy combined image).
 
 ## Checks
 ```bash

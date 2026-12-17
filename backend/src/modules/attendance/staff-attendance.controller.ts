@@ -13,21 +13,18 @@ import { ApiZodBody, ApiZodQueries } from "../../common/zod-openapi";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthedRequest } from "../auth/jwt.guard";
 import { StaffRoleGuard } from "../admin/staff-role.guard";
-import { StudentRoleGuard } from "../auth/student-role.guard";
 import {
   markAttendanceSchema,
-  myAttendanceQuerySchema,
   rosterQuerySchema,
   type MarkAttendanceInput,
-  type MyAttendanceQuery,
   type RosterQuery,
 } from "./dto/attendance.schemas";
 import { AttendanceService } from "./attendance.service";
 
-@ApiTags("attendance")
+@ApiTags("attendance – staff")
 @ApiBearerAuth()
 @Controller("api/v1/attendance")
-export class AttendanceController {
+export class StaffAttendanceController {
   constructor(
     @Inject(AttendanceService) private readonly attendance: AttendanceService
   ) {}
@@ -59,16 +56,5 @@ export class AttendanceController {
     @Body(new ZodValidationPipe(markAttendanceSchema)) body: MarkAttendanceInput
   ) {
     return this.attendance.markSessionAttendance(req.user!.sub, body);
-  }
-
-  @Get("me")
-  @UseGuards(JwtAuthGuard, StudentRoleGuard)
-  @ApiOperation({ summary: "Get signed-in student attendance summary and daily records" })
-  @ApiZodQueries(myAttendanceQuerySchema)
-  me(
-    @Req() req: AuthedRequest,
-    @Query(new ZodValidationPipe(myAttendanceQuerySchema)) query: MyAttendanceQuery
-  ) {
-    return this.attendance.getMyAttendance(req.user!.sub, query.days, query.month);
   }
 }

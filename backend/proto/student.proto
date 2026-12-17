@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package vidya.student.v1;
+
+// Internal API exposed by the student service and consumed by the admin
+// service. Not reachable from mobile/web clients.
+service ProgressService {
+  rpc GetClassProgress (ClassProgressRequest) returns (ClassProgressReply);
+}
+
+message ClassProgressRequest {
+  string school_id = 1;
+  string class_id = 2;
+}
+
+message StudentProgress {
+  string student_id = 1;
+  string name = 2;
+  int32 chapters_completed = 3;
+  int32 minutes_learned = 4;
+}
+
+message ClassProgressReply {
+  repeated StudentProgress students = 1;
+}

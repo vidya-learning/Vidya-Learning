@@ -6,7 +6,7 @@ Monorepo for the Vidya school-learning platform: student web + mobile apps, an a
 
 | Folder | What it is | Stack | Dev URL |
 | --- | --- | --- | --- |
-| `backend/` | REST API, PostgreSQL schema, seeds | NestJS 11, Fastify 5, raw `pg`, Zod, JWT, bcrypt | `http://localhost:4000` (Swagger `/docs`) |
+| `backend/` | Split backend: Student API (`:4000`) + Admin API (`:4100`), shared DB, gRPC | NestJS 11, Fastify 5, gRPC, raw `pg`, Zod, JWT, bcrypt | `http://localhost:4000` (student), `http://localhost:4100` (admin) |
 | `student-web/` | Student web portal (Classes 6–10) | React 19, Vite, TypeScript | `http://localhost:5174` |
 | `student-mobile/` | Student mobile app | Expo 58, React Native 0.88, NativeWind, Redux Toolkit | Expo (`npm run web` / Expo Go) |
 | `admin-mobile/` | Admin / Principal mobile app (organisation signup + signin) | Expo 58, React Native 0.88, NativeWind, Redux Toolkit | Expo (`npm run web`) |
@@ -41,8 +41,12 @@ cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
 npm install
 npm run db:migrate
 npm run db:seed
-npm run dev               # API :4000, Swagger http://localhost:4000/docs
+npm run dev               # Student API :4000 + Admin API :4100 (gRPC :50051/:50052)
 ```
+
+Swagger: `http://localhost:4000/docs` (student) and `http://localhost:4100/docs` (admin).
+See [`backend/docs/services.md`](backend/docs/services.md) for the split architecture,
+gRPC contracts, env vars and Dockerfiles (`Dockerfile.student` / `Dockerfile.admin`).
 
 Checks: `npm run typecheck`, `npm test`, `npm run build`.
 
