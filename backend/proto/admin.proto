@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package vidya.admin.v1;
+
+// Internal API exposed by the admin service and consumed by the student
+// service. Content ownership (announcements, results) stays with admin.
+service ContentService {
+  rpc ListAnnouncements (AnnouncementsRequest) returns (AnnouncementsReply);
+}
+
+message AnnouncementsRequest {
+  string student_id = 1;
+}
+
+message Announcement {
+  string id = 1;
+  string title = 2;
+  string body = 3;
+  string category = 4;
+  string audience = 5;
+  string class_id = 6;
+  string class_name = 7;
+  bool pinned = 8;
+  string created_at = 9;
+  string author_name = 10;
+}
+
+message AnnouncementsReply {
+  repeated Announcement announcements = 1;
+}

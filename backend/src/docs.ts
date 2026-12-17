@@ -1,26 +1,42 @@
 import { type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
+export type ApiDocsOptions = {
+  title?: string;
+  description?: string;
+  version?: string;
+  serverUrl?: string;
+};
+
+const DEFAULT_DESCRIPTION =
+  "Vidya API (`/api/v1`). Student + Admin surfaces. Students log in with provisioned " +
+  "credentials (no self-registration); admins/principals self-register an organisation. " +
+  "JWT access + rotating refresh tokens. Modules: student auth, admin auth (organisation " +
+  "signup), super-admin auth (single platform operator), students (onboarding, profile, avatar, settings, reading progress, " +
+  "bookmarks), schools directory, curriculum (classes -> subjects -> chapters -> sections), " +
+  "notifications, and support complaints. Health checks at /health and /health/db.";
+
 /**
- * OpenAPI + Swagger UI without @fastify/static.
- * Nest's default SwaggerModule.setup() needs @fastify/static; we serve the UI
+ * OpenAPI + Swagger UI without @fastify/static. Nest's default SwaggerModule.setup() needs @fastify/static; we serve the UI
  * from a CDN and the OpenAPI JSON from /docs-json instead.
  */
-export function setupApiDocs(app: NestFastifyApplication): void {
+export function setupApiDocs(
+  app: NestFastifyApplication,
+  options: ApiDocsOptions = {},
+): void {
+  const {
+    title = "Vidya API",
+    description = DEFAULT_DESCRIPTION,
+    version = "0.2.0",
+    serverUrl = "http://localhost:4000",
+  } = options;
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("Vidya API")
-    .setDescription(
-      "Vidya API (`/api/v1`). Student + Admin surfaces. Students log in with provisioned " +
-        "credentials (no self-registration); admins/principals self-register an organisation. " +
-        "JWT access + rotating refresh tokens. Modules: student auth, admin auth (organisation " +
-        "signup), super-admin auth (single platform operator), students (onboarding, profile, avatar, settings, reading progress, " +
-        "bookmarks), schools directory, curriculum (classes → subjects → chapters → sections), " +
-        "notifications, and support complaints. Health checks at /health and /health/db."
-    )
-    .setVersion("0.1.0")
+    .setTitle(title)
+    .setDescription(description)
+    .setVersion(version)
     .addBearerAuth()
     .addServer("/", "Current host")
-    .addServer("http://localhost:4000", "Local")
+    .addServer(serverUrl, "Local")
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
@@ -36,7 +52,7 @@ export function setupApiDocs(app: NestFastifyApplication): void {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vidya API Docs</title>
+  <title>${title} Docs</title>
   <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css" />
   <style>body { margin: 0; background: #fafafa; }</style>
 </head>

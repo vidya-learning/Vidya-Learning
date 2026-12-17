@@ -82,7 +82,7 @@ const expoDevHost = (): string | null => {
  * native devices use the Expo bundler host, emulators use 10.0.2.2.
  */
 export const getApiBaseUrl = (): string => {
-  const port = 4000;
+  const port = 4100;
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   const os = platformOS();
   const isWeb = os === 'web';

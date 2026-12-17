@@ -12,6 +12,7 @@ RUN npm ci || npm install
 COPY tsconfig*.json ./
 COPY src ./src
 COPY db ./db
+COPY proto ./proto
 
 RUN npm run build
 
@@ -25,7 +26,9 @@ RUN npm ci --omit=dev || npm install --omit=dev
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/db ./db
+COPY --from=builder /app/proto ./proto
 
 EXPOSE 4000
 
-CMD ["npm", "start"]
+# Legacy combined entry point; prefer Dockerfile.student / Dockerfile.admin.
+CMD ["npm", "run", "start:legacy"]

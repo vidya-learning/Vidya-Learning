@@ -1,6 +1,13 @@
 # Vidya Backend Architecture
 
-Standalone **NestJS v11 + Fastify v5** API server with raw `pg` PostgreSQL queries (student-only surface).
+> **Split services:** the backend now builds two deployable APIs from this
+> codebase — Student API (`src/main.student.ts`, `:4000`, gRPC `:50051`) and
+> Admin API (`src/main.admin.ts`, `:4100`, gRPC `:50052`) — sharing one
+> PostgreSQL schema. See [services.md](./services.md) for module ownership,
+> gRPC contracts and configuration. The original `src/main.ts` combined entry
+> point is retained for legacy local/backward compatibility.
+
+Standalone **NestJS v11 + Fastify v5** services with raw `pg` PostgreSQL queries.
 
 ## Directory Structure
 
