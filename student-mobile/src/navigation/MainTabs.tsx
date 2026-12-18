@@ -1,10 +1,12 @@
 import React from 'react';
+import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
-import { AppTabBar } from '../components/navigation/AppTabBar';
+import { BottomNav, type BottomNavTab } from '../components/navigation/BottomNav';
 import { MAIN_TAB_ID } from './routes';
 import type { MainTabParamList, RootStackParamList } from '../types/navigation';
+import type { AppNavigationLike } from './navigateTo';
 
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { LearnScreen } from '../screens/LearnScreen';
@@ -36,53 +38,91 @@ const stackScreenOptions = {
   contentStyle: { backgroundColor: Colors.white },
 };
 
+type WrappedScreenProps = Record<string, unknown>;
+
+const withBottomNav = (
+  Screen: React.ComponentType<WrappedScreenProps>,
+  activeTab: BottomNavTab
+): React.FC<WrappedScreenProps> => {
+  const ScreenWithBottomNav: React.FC<WrappedScreenProps> = (props) => (
+    <View className="flex-1 bg-white">
+      <Screen {...props} />
+      <BottomNav
+        activeTab={activeTab}
+        navigation={props.navigation as AppNavigationLike}
+      />
+    </View>
+  );
+  return ScreenWithBottomNav;
+};
+
+const HomeScreenWithNav = withBottomNav(
+  DashboardScreen as unknown as React.ComponentType<WrappedScreenProps>,
+  'Home'
+);
+const LearnScreenWithNav = withBottomNav(
+  LearnScreen as unknown as React.ComponentType<WrappedScreenProps>,
+  'Learn'
+);
+const ProfileScreenWithNav = withBottomNav(
+  ProfileScreen as unknown as React.ComponentType<WrappedScreenProps>,
+  'Profile'
+);
+
 /**
  * Secondary screens are registered in every tab stack so they open on top of
  * the tab the student is currently viewing. Back returns to the previous
  * screen in that tab and the bottom navigation stays visible the whole time.
  */
 const commonScreens = (
-  Stack: ReturnType<typeof createNativeStackNavigator<RootStackParamList>>
+  Stack: ReturnType<typeof createNativeStackNavigator<RootStackParamList>>,
+  activeTab: BottomNavTab
 ) => (
   <>
-    <Stack.Screen name="Notifications" component={NotificationsScreen} />
-    <Stack.Screen name="NotificationDetail" component={NotificationDetailScreen} />
-    <Stack.Screen name="Attendance" component={AttendanceScreen} />
-    <Stack.Screen name="Results" component={ResultsScreen} />
-    <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
-    <Stack.Screen name="MyLearning" component={MyLearningScreen} />
-    <Stack.Screen name="LearningHub" component={LearningHubScreen} />
-    <Stack.Screen name="ClassSubjects" component={ClassSubjectsScreen} />
-    <Stack.Screen name="SubjectIndex" component={SubjectIndexScreen} />
-    <Stack.Screen name="ChapterDetails" component={ChapterDetailsScreen} />
-    <Stack.Screen name="SectionDetails" component={SectionDetailsScreen} />
+    <Stack.Screen name="Notifications" component={withBottomNav(NotificationsScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="NotificationDetail" component={withBottomNav(NotificationDetailScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="Attendance" component={withBottomNav(AttendanceScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="Results" component={withBottomNav(ResultsScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="Bookmarks" component={withBottomNav(BookmarksScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="MyLearning" component={withBottomNav(MyLearningScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="LearningHub" component={withBottomNav(LearningHubScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="ClassSubjects" component={withBottomNav(ClassSubjectsScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="SubjectIndex" component={withBottomNav(SubjectIndexScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="ChapterDetails" component={withBottomNav(ChapterDetailsScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
+    <Stack.Screen name="SectionDetails" component={withBottomNav(SectionDetailsScreen as unknown as React.ComponentType<WrappedScreenProps>, activeTab)} />
   </>
 );
 
 const HomeStackNavigator: React.FC = () => (
   <HomeStack.Navigator initialRouteName="Home" screenOptions={stackScreenOptions}>
-    <HomeStack.Screen name="Home" component={DashboardScreen} options={{ animation: 'fade' }} />
-    {commonScreens(HomeStack)}
+    <HomeStack.Screen name="Home" component={HomeScreenWithNav} options={{ animation: 'fade' }} />
+    {commonScreens(HomeStack, 'Home')}
   </HomeStack.Navigator>
 );
 
 const LearnStackNavigator: React.FC = () => (
   <LearnStack.Navigator initialRouteName="Learn" screenOptions={stackScreenOptions}>
-    <LearnStack.Screen name="Learn" component={LearnScreen} options={{ animation: 'fade' }} />
-    {commonScreens(LearnStack)}
+    <LearnStack.Screen name="Learn" component={LearnScreenWithNav} options={{ animation: 'fade' }} />
+    {commonScreens(LearnStack, 'Learn')}
   </LearnStack.Navigator>
 );
 
 const ProfileStackNavigator: React.FC = () => (
   <ProfileStack.Navigator initialRouteName="Profile" screenOptions={stackScreenOptions}>
-    <ProfileStack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'fade' }} />
-    <ProfileStack.Screen name="ContactUs" component={ContactUsScreen} />
+    <ProfileStack.Screen name="Profile" component={ProfileScreenWithNav} options={{ animation: 'fade' }} />
+    <ProfileStack.Screen
+      name="ContactUs"
+      component={withBottomNav(
+        ContactUsScreen as unknown as React.ComponentType<WrappedScreenProps>,
+        'Profile'
+      )}
+    />
     <ProfileStack.Screen
       name="StudentOnboarding"
       component={StudentOnboardingScreen}
       options={{ animation: 'slide_from_bottom' }}
     />
-    {commonScreens(ProfileStack)}
+    {commonScreens(ProfileStack, 'Profile')}
   </ProfileStack.Navigator>
 );
 
@@ -91,7 +131,7 @@ export const MainTabs: React.FC = () => (
     id={MAIN_TAB_ID}
     initialRouteName="HomeTab"
     backBehavior="history"
-    tabBar={(props) => <AppTabBar {...props} />}
+  tabBar={() => null}
     screenOptions={{
       headerShown: false,
       animation: 'fade',

@@ -22,8 +22,30 @@ import { DoubtsScreen } from '../screens/DoubtsScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { MaterialsScreen } from '../screens/MaterialsScreen';
 import { ManagementScreen } from '../screens/ManagementScreen';
+import { AdminBottomNav } from '../components/AdminBottomNav';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const withStaffNav = (
+  Screen: React.ComponentType<any>,
+  activeTab: 'Home' | 'Workspace' | 'Profile',
+  isTeacher: boolean
+): React.ComponentType<any> => {
+  const StaffScreen: React.FC<any> = (props) => (
+    <View style={{ flex: 1, backgroundColor: Colors.white }}>
+      <Screen {...props} />
+      <AdminBottomNav
+        activeTab={activeTab}
+        isTeacher={isTeacher}
+        navigation={
+          props.navigation as NativeStackNavigationProp<RootStackParamList>
+        }
+      />
+    </View>
+  );
+  return StaffScreen;
+};
 
 const LoadingScreen: React.FC = () => (
   <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -71,18 +93,22 @@ export const RootNavigator: React.FC = () => {
         <Stack.Group>
           <Stack.Screen
             name="Home"
-            component={isTeacher ? TeacherHomeScreen : AdminHomeScreen}
+            component={withStaffNav(
+              isTeacher ? TeacherHomeScreen : AdminHomeScreen,
+              'Home',
+              isTeacher
+            )}
             options={{ animation: 'fade' }}
           />
-          <Stack.Screen name="AddAccount" component={AddAccountScreen} />
-          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-          <Stack.Screen name="Attendance" component={AttendanceUploadScreen} />
-          <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
-          <Stack.Screen name="Doubts" component={DoubtsScreen} />
-          <Stack.Screen name="Activities" component={ActivitiesScreen} />
-          <Stack.Screen name="Materials" component={MaterialsScreen} />
-          {!isTeacher ? <Stack.Screen name="Management" component={ManagementScreen} /> : null}
-          {!isTeacher ? <Stack.Screen name="Results" component={ResultsScreen} /> : null}
+          <Stack.Screen name="AddAccount" component={withStaffNav(AddAccountScreen, 'Workspace', isTeacher)} />
+          <Stack.Screen name="EditProfile" component={withStaffNav(EditProfileScreen, 'Profile', isTeacher)} />
+          <Stack.Screen name="Attendance" component={withStaffNav(AttendanceUploadScreen, 'Workspace', isTeacher)} />
+          <Stack.Screen name="Announcements" component={withStaffNav(AnnouncementsScreen, 'Workspace', isTeacher)} />
+          <Stack.Screen name="Doubts" component={withStaffNav(DoubtsScreen, 'Workspace', isTeacher)} />
+          <Stack.Screen name="Activities" component={withStaffNav(ActivitiesScreen, 'Workspace', isTeacher)} />
+          <Stack.Screen name="Materials" component={withStaffNav(MaterialsScreen, 'Workspace', isTeacher)} />
+          {!isTeacher ? <Stack.Screen name="Management" component={withStaffNav(ManagementScreen, 'Workspace', false)} /> : null}
+          {!isTeacher ? <Stack.Screen name="Results" component={withStaffNav(ResultsScreen, 'Workspace', false)} /> : null}
         </Stack.Group>
       )}
     </Stack.Navigator>
