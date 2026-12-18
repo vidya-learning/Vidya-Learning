@@ -26,6 +26,7 @@ type AdminUserRow = {
   emailVerifiedAt: Date | null;
   isActive: boolean;
   tokenVersion: number;
+  schoolActive?: boolean | null;
 };
 
 type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
@@ -33,6 +34,7 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
   phone: string | null;
   avatarUrl: string | null;
   schoolId: string | null;
+  schoolActive: boolean | null;
   schoolName: string | null;
   schoolCode: string | null;
   district: string | null;
@@ -40,13 +42,15 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
   address: string | null;
 };
 
-const USER_COLUMNS = `"id", "email", "name", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion"`;
+const USER_COLUMNS = `"id", "email", "name", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion",
+  (SELECT s."isActive" FROM "AdminProfile" ap JOIN "School" s ON s."id"=ap."schoolId" WHERE ap."userId"="User"."id") AS "schoolActive"`;
 
 const ADMIN_USER_SELECT = `
   SELECT u."id", u."email", u."name", u."role", u."emailVerifiedAt", u."isActive", u."tokenVersion",
          p."designation", p."phone", p."avatarUrl",
          s."id" AS "schoolId", s."name" AS "schoolName",
-         s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address"
+          s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address",
+          s."isActive" AS "schoolActive"
     FROM "User" u
     LEFT JOIN "AdminProfile" p ON p."userId" = u."id"
     LEFT JOIN "School" s ON s."id" = p."schoolId"
@@ -239,7 +243,7 @@ export class AdminAuthService {
       this.fail("Invalid email or password", 401);
     }
 
-    if (!user.emailVerifiedAt || user.isActive === false) {
+    if (!user.emailVerifiedAt || user.isActive === false || user.schoolActive === false) {
       this.fail("Account not active. Contact your organisation administrator.", 403);
     }
 
@@ -272,7 +276,7 @@ export class AdminAuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt || user.isActive === false) {
+    if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt || user.isActive === false || user.schoolActive === false) {
       this.fail("Invalid or expired refresh token", 401);
     }
 

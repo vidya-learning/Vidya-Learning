@@ -5,6 +5,8 @@ import {
   HttpCode,
   Inject,
   Post,
+  Patch,
+  Param,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -19,6 +21,8 @@ import {
   suggestShortNameQuerySchema,
   type CreateOrganisationInput,
   type SuggestShortNameQuery,
+  updateOrganisationSchema,
+  type UpdateOrganisationInput,
 } from "./dto/organisation.schemas";
 
 /**
@@ -71,5 +75,25 @@ export class OrganisationsController {
     body: CreateOrganisationInput
   ) {
     return this.organisations.create(body);
+  }
+
+  @Get("stats")
+  stats() {
+    return this.organisations.stats();
+  }
+
+  @Patch(":id")
+  update(@Param("id") id: string, @Body(new ZodValidationPipe(updateOrganisationSchema)) body: UpdateOrganisationInput) {
+    return this.organisations.update(id, body);
+  }
+
+  @Post(":id/deactivate")
+  setActive(@Param("id") id: string, @Body() body: { active?: boolean }) {
+    return this.organisations.setActive(id, body.active !== false);
+  }
+
+  @Post(":id/reset-principal-password")
+  resetPrincipalPassword(@Param("id") id: string) {
+    return this.organisations.resetPrincipalPassword(id);
   }
 }

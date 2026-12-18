@@ -197,6 +197,54 @@ export class LearningService {
   constructor(@Inject(DbService) private readonly db: DbService,
     @Inject(AccessService) private readonly access: AccessService) {}
 
+  async facultySummary(staffUserId: string) {
+    const staff = await this.access.staff(staffUserId);
+    if (!staff || staff.role !== "TEACHER") throw new ForbiddenException({ error: "Teacher access required" });
+    const [classes, activities, attendance] = await Promise.all([
+      this.db.query(`SELECT COUNT(DISTINCT fa.class_id)::int AS count FROM faculty_assignments fa WHERE fa.teacher_id=$1`, [staffUserId]),
+      this.db.query(`SELECT COUNT(*)::int AS count FROM learning_assignments WHERE "teacher_id"=$1`, [staffUserId]),
+      this.db.query(`SELECT COUNT(*)::int AS count FROM "attendance_records" WHERE "marked_by"=$1 AND "attendance_date"=CURRENT_DATE`, [staffUserId]),
+    ]);
+    const students = await this.db.queryOne<{ count: number }>(
+      `SELECT COUNT(DISTINCT sp."userId")::int AS count FROM "StudentProfile" sp
+       JOIN faculty_assignments fa ON fa.class_id=sp."activeClassId" AND fa.school_id=sp."schoolId"
+       WHERE fa.teacher_id=$1`, [staffUserId]);
+    return {
+      students: students?.count ?? 0,
+      classes: classes.rows[0]?.count ?? 0,
+      activities: activities.rows[0]?.count ?? 0,
+      attendanceToday: attendance.rows[0]?.count ?? 0,
+    };
+  }
+
+  async facultyClasses(staffUserId: string) {
+    const staff = await this.access.staff(staffUserId);
+    if (!staff || staff.role !== "TEACHER") throw new ForbiddenException({ error: "Teacher access required" });
+    const { rows } = await this.db.query(
+      `SELECT c.id,c.title,c.grade,s.name AS "subjectName",
+        COUNT(DISTINCT sp."userId")::int AS "studentCount"
+       FROM faculty_assignments fa JOIN "SchoolClass" c ON c.id=fa.class_id
+       JOIN "Subject" s ON s.id=fa.subject_id
+       LEFT JOIN "StudentProfile" sp ON sp."activeClassId"=c.id AND sp."schoolId"=fa.school_id
+       WHERE fa.teacher_id=$1 GROUP BY c.id,c.title,c.grade,s.name ORDER BY c.grade,c.title,s.name`,
+      [staffUserId]);
+    return { classes: rows };
+  }
+
+  async facultyProgress(staffUserId: string) {
+    const staff = await this.access.staff(staffUserId);
+    if (!staff || staff.role !== "TEACHER") throw new ForbiddenException({ error: "Teacher access required" });
+    const { rows } = await this.db.query(
+      `SELECT DISTINCT u.id,u.name,u.email,sp."activeClassId" AS "classId",
+        COALESCE(ROUND(AVG(p.percent))::int,0) AS percent
+       FROM faculty_assignments fa JOIN "StudentProfile" sp ON sp."activeClassId"=fa.class_id
+       JOIN "User" u ON u.id=sp."userId"
+       LEFT JOIN "ChapterProgress" p ON p."userId"=u.id
+       WHERE fa.teacher_id=$1 GROUP BY u.id,u.name,u.email,sp."activeClassId" ORDER BY u.name`,
+      [staffUserId]);
+    return { students: rows };
+  }
+
   private async activeClassId(userId: string): Promise<string | null> {
     const row = await this.db.queryOne<{ activeClassId: string | null }>(
       `SELECT "activeClassId" FROM "StudentProfile" WHERE "userId" = $1`,

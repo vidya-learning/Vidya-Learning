@@ -60,3 +60,18 @@ export const suggestShortNameQuerySchema = z.object({
   schoolName: z.string().trim().min(1).max(160),
 });
 export type SuggestShortNameQuery = z.infer<typeof suggestShortNameQuerySchema>;
+
+export const updateOrganisationSchema = z.object({
+  schoolName: z.string().trim().min(2).max(160).optional(),
+  principalName: z.string().trim().min(2).max(120).optional(),
+  board: z.enum(BOARD_VALUES).optional(),
+  customBoard: z.string().trim().max(80).optional().or(z.literal("")),
+  district: z.string().trim().min(2).max(120).optional(),
+  state: z.string().trim().min(2).max(80).optional(),
+  mandal: z.string().trim().min(2).max(120).optional(),
+  address: z.string().trim().min(5).max(300).optional(),
+  pincode: z.string().trim().regex(/^[0-9]{6}$/).optional(),
+  contactEmail: z.string().trim().email().max(255).optional(),
+  contactPhone: z.string().trim().min(6).max(20).optional(),
+}).strict();
+export type UpdateOrganisationInput = z.infer<typeof updateOrganisationSchema>;

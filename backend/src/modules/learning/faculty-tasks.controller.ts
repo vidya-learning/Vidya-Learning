@@ -35,6 +35,21 @@ import {
 export class FacultyTasksController {
   constructor(@Inject(LearningService) private readonly learning: LearningService) {}
 
+  @Get("summary")
+  summary(@Req() req: AuthedRequest) {
+    return this.learning.facultySummary(req.user!.sub);
+  }
+
+  @Get("classes")
+  classes(@Req() req: AuthedRequest) {
+    return this.learning.facultyClasses(req.user!.sub);
+  }
+
+  @Get("progress")
+  progress(@Req() req: AuthedRequest) {
+    return this.learning.facultyProgress(req.user!.sub);
+  }
+
   @Get()
   @ApiOperation({
     summary: "Class activities, quizzes and weekend tests created for your school",

@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import { randomBytes } from "node:crypto";
 import { newId } from "../../common/ids";
 import { DbService } from "../../db/db.service";
-import type { CreateOrganisationInput } from "./dto/organisation.schemas";
+import type { CreateOrganisationInput, UpdateOrganisationInput } from "./dto/organisation.schemas";
 
 const BCRYPT_ROUNDS = 10;
 
@@ -160,6 +160,55 @@ export class OrganisationsService {
 
     const fallback = `${base.slice(0, 6)}${randomBytes(1).toString("hex").slice(0, 2)}`.slice(0, 8);
     return { shortName: fallback, principalEmail: buildPrincipalEmail(fallback), available: true };
+  }
+
+  async stats() {
+    const row = await this.db.queryOne<{ organisations: number; users: number; students: number; failedEvents: number }>(
+      `SELECT
+       (SELECT COUNT(*)::int FROM "School") AS organisations,
+       (SELECT COUNT(*)::int FROM "User" WHERE "isActive") AS users,
+       (SELECT COUNT(*)::int FROM "User" WHERE role='STUDENT' AND "isActive") AS students,
+       (SELECT COUNT(*)::int FROM security_events WHERE outcome='failure') AS "failedEvents"`
+    );
+    return row ?? { organisations: 0, users: 0, students: 0, failedEvents: 0 };
+  }
+
+  async update(id: string, input: UpdateOrganisationInput) {
+    const board = input.board === "OTHER" ? (input.customBoard?.trim() || null) : input.board;
+    const result = await this.db.query(
+      `UPDATE "School" SET "name"=COALESCE($2,"name"),"principalName"=COALESCE($3,"principalName"),
+       "board"=COALESCE($4,"board"),"district"=COALESCE($5,"district"),"state"=COALESCE($6,"state"),
+       "mandal"=COALESCE($7,"mandal"),"address"=COALESCE($8,"address"),"pincode"=COALESCE($9,"pincode"),
+       "contactEmail"=COALESCE($10,"contactEmail"),"contactPhone"=COALESCE($11,"contactPhone"),
+       "updatedAt"=(NOW() AT TIME ZONE 'UTC') WHERE "id"=$1`,
+      [id, input.schoolName, input.principalName, board, input.district, input.state, input.mandal,
+        input.address, input.pincode, input.contactEmail?.toLowerCase(), input.contactPhone]
+    );
+    if (result.rowCount === 0) this.fail("Organisation not found", 404);
+    const school = await this.db.queryOne<SchoolRow>(`SELECT ${COLUMNS} FROM "School" WHERE "id"=$1`, [id]);
+    return { organisation: toOrganisationDto(school!) };
+  }
+
+  async setActive(id: string, active: boolean) {
+    const result = await this.db.query(
+      `UPDATE "School" SET "isActive"=$2,"updatedAt"=(NOW() AT TIME ZONE 'UTC') WHERE "id"=$1`,
+      [id, active]
+    );
+    if (result.rowCount === 0) this.fail("Organisation not found", 404);
+    return { id, isActive: active };
+  }
+
+  async resetPrincipalPassword(schoolId: string) {
+    const account = await this.db.queryOne<{ id: string; email: string }>(
+      `SELECT u.id,u.email FROM "User" u JOIN "AdminProfile" p ON p."userId"=u.id
+       WHERE p."schoolId"=$1 AND u.role='ADMIN' ORDER BY u."createdAt" LIMIT 1`,
+      [schoolId]
+    );
+    if (!account) this.fail("Principal account not found", 404);
+    const temporaryPassword = generateTemporaryPassword();
+    await this.db.query(`UPDATE "User" SET "passwordHash"=$2,"updatedAt"=(NOW() AT TIME ZONE 'UTC') WHERE "id"=$1`,
+      [account.id, await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS)]);
+    return { email: account.email, temporaryPassword };
   }
 
   async create(input: CreateOrganisationInput) {
