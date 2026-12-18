@@ -14,6 +14,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useFocusEffect } from '@react-navigation/native';
 import { managementClient } from '../../backend/api/managementClient';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { Snackbar } from '../components/Snackbar';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -43,15 +45,17 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
   const { user, logout } = useAdminAuth();
   const [stats, setStats] = useState({ students: 0, faculty: 0, classes: 0 });
   const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState('');
 
   const school = user?.school;
   const loadStats = useCallback(async () => {
     if (user?.role !== 'ADMIN') return;
     setLoadingStats(true);
+    setStatsError('');
     try {
       setStats(await managementClient(false).dashboard());
     } catch {
-      // Keep the dashboard usable if the counts endpoint is temporarily unavailable.
+      setStatsError('Could not refresh dashboard data');
     } finally {
       setLoadingStats(false);
     }
@@ -67,6 +71,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
 
   return (
     <View className="flex-1 bg-white">
+      <OfflineBanner onRetry={() => void loadStats()} />
       <ScrollView
         refreshControl={<RefreshControl refreshing={loadingStats} onRefresh={() => void loadStats()} tintColor={Colors.primary} />}
         contentContainerStyle={{
@@ -140,7 +145,15 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
               key={stat.label}
               className="flex-1 rounded-2xl border border-border bg-surfaceSoft px-3 py-4 items-center"
             >
-              <Text className="font-manrope-extrabold text-xl text-primary">{stat.value}</Text>
+              {loadingStats ? (
+                <View
+                  className="h-6 w-10 rounded-full bg-border"
+                  accessibilityLabel={`Loading ${stat.label}`}
+                  accessibilityRole="progressbar"
+                />
+              ) : (
+                <Text className="font-manrope-extrabold text-xl text-primary">{stat.value}</Text>
+              )}
               <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
                 {stat.label}
               </Text>
@@ -201,6 +214,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {statsError ? <Snackbar message={statsError} /> : null}
     </View>
   );
 };

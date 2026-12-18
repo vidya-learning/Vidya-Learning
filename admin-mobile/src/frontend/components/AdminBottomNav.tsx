@@ -83,3 +83,18 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
     </View>
   );
 };
+
+export const TeacherCreateActivityButton: React.FC<{
+  navigation: NativeStackNavigationProp<RootStackParamList>;
+}> = ({ navigation }) => (
+  <TouchableOpacity
+    className="absolute right-5 bottom-[84px] rounded-2xl bg-primary px-4 py-3 flex-row items-center shadow-lg"
+    onPress={() => navigation.navigate('Activities')}
+    accessibilityRole="button"
+    accessibilityLabel="Create activity"
+    activeOpacity={0.85}
+  >
+    <MaterialIcons name="add" size={19} color={Colors.white} />
+    <Text className="font-manrope-extrabold text-xs text-white ml-1">Create activity</Text>
+  </TouchableOpacity>
+);

@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
 import type { RootStackParamList } from '../navigation/types';
+import { OfflineBanner } from '../components/OfflineBanner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
@@ -59,6 +60,7 @@ export const TeacherHomeScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <View className="flex-1 bg-white">
+      <OfflineBanner />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{

@@ -54,6 +54,21 @@ export function navigateToTabRoot(
   });
 }
 
+/** Switch tabs without popping their stacks, preserving scroll and filter state. */
+export function switchToTab(
+  navigation: AppNavigationLike,
+  rootScreen: TabRootScreen
+): void {
+  const tabRoute = getTabForTabRoot(rootScreen);
+  if (!tabRoute) return;
+  const tabNavigator = getTabNavigator(navigation);
+  if (!tabNavigator) {
+    navigation.navigate('Main', { screen: tabRoute });
+    return;
+  }
+  tabNavigator.navigate(tabRoute);
+}
+
 /**
  * Navigate to any screen by name. Tab root screens ("Home", "Learn", "Profile")
  * are routed through the tab navigator; all other screens are pushed onto the

@@ -13,6 +13,7 @@ import {
   goBackOr,
   navigateTo,
   navigateToTabRoot,
+  switchToTab,
   type AppNavigationLike,
 } from '../src/navigation/navigateTo';
 
@@ -69,6 +70,18 @@ test('navigateToTabRoot enters Main when no tab navigator exists (root-level scr
   const { navigation, calls } = makeNavigation();
   navigateToTabRoot(navigation, 'Profile');
   assert.deepEqual(calls.navigate, [['Main', { screen: 'ProfileTab' }]]);
+});
+
+test('switchToTab preserves the selected tab stack without popping it', () => {
+  const parentCalls: unknown[][] = [];
+  const parent: AppNavigationLike = {
+    navigate: (name, params) => parentCalls.push([name, params]),
+  };
+  const { navigation } = makeNavigation({ parent });
+
+  switchToTab(navigation, 'Learn');
+
+  assert.deepEqual(parentCalls, [['LearnTab', undefined]]);
 });
 
 test('navigateTo routes tab roots through tabs and pushes other screens', () => {

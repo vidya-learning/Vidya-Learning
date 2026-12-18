@@ -3,7 +3,7 @@ import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '../../constants/colors';
-import { navigateTo } from '../../navigation/navigateTo';
+import { switchToTab } from '../../navigation/navigateTo';
 import type { AppNavigationLike } from '../../navigation/navigateTo';
 
 export type BottomNavTab = 'Home' | 'Learn' | 'Profile';
@@ -42,7 +42,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             key={tab.key}
             className="flex-1 items-center justify-center py-0.5"
             onPress={() => {
-              if (!isActive) navigateTo(navigation, tab.key);
+              if (!isActive) switchToTab(navigation, tab.key);
             }}
             activeOpacity={0.7}
             delayPressIn={Platform.OS === 'web' ? undefined : 0}

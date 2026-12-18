@@ -12,7 +12,7 @@ import Colors from '../constants/colors';
 import { HeaderBar } from '../components/navigation';
 import { navigateTo } from '../navigation/navigateTo';
 import { StatCard } from '../components/home';
-import { HoverCard, CalloutCard } from '../components/common';
+import { HoverCard, CalloutCard, OfflineBanner, SkeletonCard } from '../components/common';
 import { getChapterById } from '../services/curriculumService';
 import { initializeNotificationsIfNeeded } from '../services/notificationService';
 import { useLearningProgress } from '../hooks/useLearningProgress';
@@ -22,7 +22,7 @@ import { RootStackParamList } from '../types/navigation';
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
 export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
-  const { profile, bookmarks } = useLearningProgress();
+  const { profile, bookmarks, loading, refreshData } = useLearningProgress();
 
   const {
     schoolClass: activeClass,
@@ -59,6 +59,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       <HeaderBar
         onNotificationPress={() => navigation.navigate('Notifications')}
       />
+      <OfflineBanner onRetry={() => void refreshData(true)} />
 
       <ScrollView
         className="flex-1"
@@ -75,6 +76,13 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             What would you like to learn today?
           </Text>
         </View>
+
+        {loading ? (
+          <View className="gap-3" accessibilityLabel="Loading dashboard">
+            <SkeletonCard />
+            <SkeletonCard />
+          </View>
+        ) : null}
 
         {/* Enrolled Academic Curriculum Card (Only Class, School & Progress) */}
         <TouchableOpacity

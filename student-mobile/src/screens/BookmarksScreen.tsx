@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -16,7 +16,14 @@ import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
 
 import { HeaderBar } from '../components/navigation';
-import { PageIntro, HoverCard, EmptyState, ErrorState, LoadingState } from '../components/common';
+import {
+  PageIntro,
+  HoverCard,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Snackbar,
+} from '../components/common';
 import { navigateTo } from '../navigation/navigateTo';
 
 import { useLearningProgress } from '../hooks/useLearningProgress';
@@ -40,6 +47,13 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
   } = useLearningProgress();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [snackbar, setSnackbar] = useState('');
+
+  useEffect(() => {
+    if (!snackbar) return;
+    const timer = setTimeout(() => setSnackbar(''), 2800);
+    return () => clearTimeout(timer);
+  }, [snackbar]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -58,6 +72,7 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
 
     try {
       await removeBookmark(id);
+      setSnackbar('Bookmark removed');
     } catch (error) {
       showAlert(
         'Could not remove bookmark',
@@ -299,6 +314,7 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
           />
         ) : null}
       </ScrollView>
+      {snackbar ? <Snackbar message={snackbar} /> : null}
     </View>
   );
 };

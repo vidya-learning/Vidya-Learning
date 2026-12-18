@@ -22,7 +22,7 @@ import { DoubtsScreen } from '../screens/DoubtsScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { MaterialsScreen } from '../screens/MaterialsScreen';
 import { ManagementScreen } from '../screens/ManagementScreen';
-import { AdminBottomNav } from '../components/AdminBottomNav';
+import { AdminBottomNav, TeacherCreateActivityButton } from '../components/AdminBottomNav';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -42,6 +42,13 @@ const withStaffNav = (
           props.navigation as NativeStackNavigationProp<RootStackParamList>
         }
       />
+      {isTeacher && activeTab === 'Home' ? (
+        <TeacherCreateActivityButton
+          navigation={
+            props.navigation as NativeStackNavigationProp<RootStackParamList>
+          }
+        />
+      ) : null}
     </View>
   );
   return StaffScreen;
@@ -66,6 +73,7 @@ export const RootNavigator: React.FC = () => {
         contentStyle: { backgroundColor: Colors.surface },
         animation: 'slide_from_right',
         animationDuration: 260,
+        gestureEnabled: true,
       }}
     >
       {loading ? (
