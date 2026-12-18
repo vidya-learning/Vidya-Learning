@@ -5,12 +5,13 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
+import { HeaderBar } from '../components/navigation';
+import { EmptyState, LoadingState } from '../components/common';
+import { navigateTo, goBackOr } from '../navigation/navigateTo';
 import { RootStackParamList } from '../types/navigation';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
@@ -87,10 +88,27 @@ export const NotificationDetailScreen: React.FC<Props> = ({ route, navigation })
     };
   }, [notificationId, existingItem, dispatch]);
 
+  const handleBackToNotifications = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigateTo(navigation, 'Notifications');
+    }
+  };
+
   if (loading) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color={Colors.primary} />
+      <View className="flex-1 bg-white">
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar
+          showBack
+          backFallback="Home"
+          onBackPress={handleBackToNotifications}
+          title="Notification Details"
+        />
+        <View className="flex-1 justify-center px-5">
+          <LoadingState message="Loading notification…" />
+        </View>
       </View>
     );
   }
@@ -98,15 +116,22 @@ export const NotificationDetailScreen: React.FC<Props> = ({ route, navigation })
   if (!notification) {
     return (
       <View className="flex-1 bg-white">
-        <HeaderBar showBack onBackPress={() => navigation.goBack()} title="Notification" />
-        <View className="flex-1 items-center justify-center gap-2 px-6">
-          <MaterialIcons name="error-outline" size={48} color={Colors.textMuted} />
-          <Text className="font-manrope-extrabold text-base text-textPrimary">Notification Not Found</Text>
-          <Text className="font-manrope-medium text-xs text-textMuted text-center">
-            This notification may have expired or been removed.
-          </Text>
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar
+          showBack
+          backFallback="Home"
+          onBackPress={handleBackToNotifications}
+          title="Notification"
+        />
+        <View className="flex-1 justify-center px-5">
+          <EmptyState
+            icon="notifications-off"
+            title="Notification not found"
+            message="This notification may have expired or been removed. Head back to see your latest notices."
+            actionLabel="Back to notifications"
+            onAction={handleBackToNotifications}
+          />
         </View>
-        <BottomNav activeTab="Home" navigation={navigation} />
       </View>
     );
   }
@@ -115,9 +140,9 @@ export const NotificationDetailScreen: React.FC<Props> = ({ route, navigation })
 
   const handleAction = () => {
     if (notification.actionRoute) {
-      navigation.navigate(notification.actionRoute as any);
+      navigateTo(navigation, notification.actionRoute);
     } else {
-      navigation.goBack();
+      goBackOr(navigation, 'Home');
     }
   };
 
@@ -139,7 +164,7 @@ export const NotificationDetailScreen: React.FC<Props> = ({ route, navigation })
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Home"
         title="Notification Details"
         subtitle={config.label}
       />
@@ -232,15 +257,15 @@ export const NotificationDetailScreen: React.FC<Props> = ({ route, navigation })
 
         <TouchableOpacity
           className="flex-row items-center justify-center gap-2 py-3.5 rounded-2xl border border-border bg-white"
-          onPress={() => navigation.goBack()}
+          onPress={handleBackToNotifications}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Back to all notifications"
         >
           <MaterialIcons name="arrow-back" size={18} color={Colors.textSecondary} />
           <Text className="font-manrope-bold text-sm text-textSecondary">Back to All Notifications</Text>
         </TouchableOpacity>
       </ScrollView>
-
-      <BottomNav activeTab="Home" navigation={navigation} />
     </View>
   );
 };

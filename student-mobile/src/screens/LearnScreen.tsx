@@ -9,7 +9,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
+import { HeaderBar } from '../components/navigation';
 import { SearchBar, PageIntro } from '../components/common';
 import { SubjectCard, LearningProgressCard } from '../components/curriculum';
 import { getSubjectsByClass } from '../services/curriculumService';
@@ -55,9 +55,7 @@ export const LearnScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
-      <HeaderBar
-        onProfilePress={() => navigation.navigate('Profile')}
-      />
+      <HeaderBar />
 
       <ScrollView
         className="flex-1"
@@ -227,7 +225,6 @@ export const LearnScreen: React.FC<Props> = ({ navigation }) => {
           )}
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

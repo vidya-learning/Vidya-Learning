@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
 import { BrandMark } from '../components/BrandMark';
 import { FormField } from '../components/FormField';
+import { BackButton } from '../components/BackButton';
 import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -101,6 +102,12 @@ export const SuperAdminLoginScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View className="w-full max-w-sm self-center my-auto">
+          <View className="self-start mb-3">
+            <BackButton
+              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'))}
+              accessibilityLabel="Back to organisation sign in"
+            />
+          </View>
           <BrandMark badge="Super Admin Console" />
 
           <View className="bg-white rounded-2xl border border-border/80 p-5 shadow-sm">

@@ -9,9 +9,10 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { PageIntro, HoverCard } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { PageIntro, HoverCard, EmptyState } from '../components/common';
 import { useLearningProgress } from '../hooks/useLearningProgress';
+import { navigateTo } from '../navigation/navigateTo';
 import { getChapterById, getEnrolledClassStats } from '../services/curriculumService';
 import { RootStackParamList } from '../types/navigation';
 
@@ -55,9 +56,10 @@ export const MyLearningScreen: React.FC<Props> = ({ navigation }) => {
     <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
       <HeaderBar
+        showBack
+        backFallback="Learn"
         title="My learning"
         subtitle="Review your study journey and continue reading."
-        onProfilePress={() => navigation.navigate('Profile')}
       />
 
       <ScrollView
@@ -200,17 +202,16 @@ export const MyLearningScreen: React.FC<Props> = ({ navigation }) => {
               );
             })
           ) : (
-            <View className="items-center justify-center py-12 gap-2">
-              <MaterialIcons name="school" size={44} color={Colors.textMuted} />
-              <Text className="font-manrope-extrabold text-base text-textPrimary">No Activity Yet</Text>
-              <Text className="font-manrope-medium text-xs text-textMuted text-center">
-                Select a class on the dashboard to start learning chapters!
-              </Text>
-            </View>
+            <EmptyState
+              icon="school"
+              title="No activity yet"
+              message="Start a chapter from your curriculum and your progress will show up here."
+              actionLabel="Explore curriculum"
+              onAction={() => navigateTo(navigation, 'Learn')}
+            />
           )}
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

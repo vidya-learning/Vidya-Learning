@@ -13,7 +13,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
+import { HeaderBar } from '../components/navigation';
+import { ErrorState, LoadingState } from '../components/common';
 import { getApiErrorMessage } from '../services/apiClient';
 import {
   DoubtPhoto,
@@ -67,6 +68,7 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
   const context = route.params || {};
   const [overview, setOverview] = useState<LearningOverview>(EMPTY_OVERVIEW);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const [details, setDetails] = useState('');
   const [escalate, setEscalate] = useState(false);
@@ -80,12 +82,21 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
     try {
       const data = await learningService.getOverview();
       setOverview({ ...EMPTY_OVERVIEW, ...data });
+      setLoadError(null);
     } catch (error) {
-      showAlert('Learning Hub', getApiErrorMessage(error, 'Could not load your learning overview.'));
+      setLoadError(
+        getApiErrorMessage(error, 'Could not load your learning overview.')
+      );
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const retry = () => {
+    setLoading(true);
+    setLoadError(null);
+    void load();
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -94,11 +105,14 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
       .then((data) => {
         if (!mounted) return;
         setOverview({ ...EMPTY_OVERVIEW, ...data });
+        setLoadError(null);
         setLoading(false);
       })
       .catch((error) => {
         if (!mounted) return;
-        showAlert('Learning Hub', getApiErrorMessage(error, 'Could not load your learning overview.'));
+        setLoadError(
+          getApiErrorMessage(error, 'Could not load your learning overview.')
+        );
         setLoading(false);
       });
     return () => {
@@ -210,7 +224,7 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Learn"
         title="Learning Hub"
         eyebrow="Streaks · Tasks · Doubts · Glossary"
       />
@@ -221,13 +235,16 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {loading && (
-          <View className="flex-row items-center justify-center py-3">
-            <ActivityIndicator size="small" color={Colors.primary} />
-            <Text className="font-manrope-medium text-xs text-textSecondary ml-2">Syncing…</Text>
-          </View>
-        )}
-
+        {loading ? (
+          <LoadingState message="Loading Learning Hub…" />
+        ) : loadError ? (
+          <ErrorState
+            title="Could not load Learning Hub"
+            message={loadError}
+            onRetry={retry}
+          />
+        ) : (
+          <>
         {/* Gamification */}
         <View className="rounded-[22px] bg-white border border-[#E8DFD8] p-5 gap-3 shadow-sm">
           <View className="flex-row items-center gap-2">
@@ -482,8 +499,9 @@ export const LearningHubScreen: React.FC<Props> = ({ route, navigation }) => {
             <Text className="font-manrope-medium text-xs text-textSecondary">No matching terms yet.</Text>
           )}
         </View>
+          </>
+        )}
       </ScrollView>
-      <BottomNav activeTab="Home" navigation={navigation} />
     </View>
   );
 };

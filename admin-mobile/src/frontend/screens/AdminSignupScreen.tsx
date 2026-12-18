@@ -14,6 +14,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
 import { BrandMark } from '../components/BrandMark';
 import { FormField } from '../components/FormField';
+import { BackButton } from '../components/BackButton';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -124,6 +125,12 @@ export const AdminSignupScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View className="w-full max-w-sm self-center">
+          <View className="self-start mb-3">
+            <BackButton
+              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'))}
+              accessibilityLabel="Back to sign in"
+            />
+          </View>
           <BrandMark badge="Organisation Signup" />
 
           <View className="bg-white rounded-2xl border border-border/80 p-5 shadow-sm">

@@ -15,6 +15,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { navigateTo } from '../navigation/navigateTo';
 import Colors from '../constants/colors';
 import { HeaderBar } from '../components/navigation';
 import { useLearningProgress } from '../hooks/useLearningProgress';
@@ -411,10 +412,14 @@ export const StudentOnboardingScreen: React.FC<Props> = ({ route, navigation }) 
   const handleBack = async () => {
     if (currentStep > 1) {
       setCurrentStep((prev) => Math.max(prev - 1, 1));
-    } else if (isEdit && navigation.canGoBack()) {
-      navigation.goBack();
+    } else if (isEdit) {
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        navigateTo(navigation, 'Profile');
+      }
     } else {
-      // First-time onboarding after login: going back redirects to login / sign in page
+      // First-time onboarding after login: going back signs out to the login screen.
       await logout();
     }
   };
@@ -557,8 +562,9 @@ export const StudentOnboardingScreen: React.FC<Props> = ({ route, navigation }) 
           parentPhone: cleanPhone,
         })
       ).unwrap();
+      // First-time onboarding: the RootNavigator swaps to the main tabs as soon as
+      // the profile is marked onboarded, so the tabs open on Home automatically.
       dispatch(setIsOnboarded(true));
-      navigation.navigate('Home');
     } catch (err: unknown) {
       showAlert(
         'Could not save',
@@ -611,6 +617,7 @@ export const StudentOnboardingScreen: React.FC<Props> = ({ route, navigation }) 
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
+        backFallback="Profile"
         onBackPress={handleBack}
         navigation={navigation}
         title={isEdit ? 'Edit Student Profile' : 'Student Setup'}

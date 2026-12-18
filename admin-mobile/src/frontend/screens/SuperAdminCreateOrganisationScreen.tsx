@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
 import { FormField } from '../components/FormField';
+import { BackButton } from '../components/BackButton';
 import { getSuperAdminErrorMessage, superAdminOrgsApi } from '../../backend/api/superAdminClient';
 import { BOARD_OPTIONS, type BoardCode, type CreateOrganisationResponse } from '../../backend/types/organisation';
 import type { RootStackParamList } from '../navigation/types';
@@ -187,14 +188,11 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row items-center mb-5">
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.goBack()}
-            className="w-10 h-10 rounded-xl border border-border bg-surfaceSoft items-center justify-center mr-3"
-          >
-            <MaterialIcons name="arrow-back" size={20} color={Colors.textPrimary} />
-          </TouchableOpacity>
+        <View className="flex-row items-center mb-5" style={{ gap: 12 }}>
+          <BackButton
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('SuperAdminHome'))}
+            accessibilityLabel="Back to platform console"
+          />
           <View className="flex-1">
             <Text className="font-manrope-extrabold text-xl text-textPrimary">Create Organisation</Text>
             <Text className="font-manrope-medium text-xs text-textSecondary mt-0.5">

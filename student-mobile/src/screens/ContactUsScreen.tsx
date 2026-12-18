@@ -13,7 +13,8 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
+import { HeaderBar } from '../components/navigation';
+import { EmptyState, LoadingState } from '../components/common';
 import { RootStackParamList } from '../types/navigation';
 import { useAuth } from '../hooks/useAuth';
 import { useLearningProgress } from '../hooks/useLearningProgress';
@@ -174,7 +175,7 @@ export const ContactUsScreen: React.FC<Props> = ({ navigation }) => {
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Profile"
         title="Contact Us & Help Desk"
         subtitle="AP SCERT Student Grievance Support"
       />
@@ -598,9 +599,7 @@ export const ContactUsScreen: React.FC<Props> = ({ navigation }) => {
         {activeTab === 'history' && (
           <View className="gap-3">
             {loadingTickets ? (
-              <View className="py-12 items-center justify-center">
-                <ActivityIndicator size="large" color={Colors.primary} />
-              </View>
+              <LoadingState message="Loading your tickets…" />
             ) : myTickets.length > 0 ? (
               myTickets.map((t) => {
                 const isResolved = t.status === 'resolved' || t.status === 'closed';
@@ -655,28 +654,17 @@ export const ContactUsScreen: React.FC<Props> = ({ navigation }) => {
                 );
               })
             ) : (
-              <View className="py-16 items-center justify-center gap-2">
-                <View className="w-14 h-14 rounded-2xl bg-palePeach items-center justify-center mb-1">
-                  <MaterialIcons name="inbox" size={28} color={Colors.primary} />
-                </View>
-                <Text className="font-manrope-extrabold text-base text-textPrimary">No Complaints Yet</Text>
-                <Text className="font-manrope-medium text-xs text-textMuted text-center px-6">
-                  You have not submitted any complaints or grievance tickets.
-                </Text>
-                <TouchableOpacity
-                  className="mt-2 px-5 py-2.5 rounded-xl bg-primary"
-                  onPress={() => setActiveTab('form')}
-                  activeOpacity={0.85}
-                >
-                  <Text className="font-manrope-bold text-xs text-white">File an Issue</Text>
-                </TouchableOpacity>
-              </View>
+              <EmptyState
+                icon="inbox"
+                title="No complaints yet"
+                message="You have not submitted any complaints or grievance tickets."
+                actionLabel="File an issue"
+                onAction={() => setActiveTab('form')}
+              />
             )}
           </View>
         )}
       </ScrollView>
-
-      <BottomNav activeTab="Profile" navigation={navigation} />
     </View>
   );
 };

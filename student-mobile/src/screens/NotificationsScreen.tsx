@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import {
+  RefreshControl,
   View,
   Text,
   ScrollView,
@@ -9,8 +10,8 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { PageIntro } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { EmptyState, ErrorState, LoadingState, PageIntro } from '../components/common';
 import { RootStackParamList } from '../types/navigation';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
@@ -47,13 +48,17 @@ const formatTime = (timestamp: number | string): string => {
 
 export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
   const dispatch = useAppDispatch();
-  const { items: notifications, unreadCount } = useAppSelector(
+  const { items: notifications, unreadCount, loading, error } = useAppSelector(
     (state) => state.notifications
   );
 
   useEffect(() => {
     dispatch(fetchNotificationsThunk());
   }, [dispatch]);
+
+  const handleRetry = () => {
+    void dispatch(fetchNotificationsThunk());
+  };
 
   const handleNotificationPress = async (notif: NotificationItem) => {
     if (!notif.isRead && !notif.read) {
@@ -70,13 +75,25 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
-      {/* Clean Top Navbar without Back Section */}
-      <HeaderBar />
+      <HeaderBar
+        showBack
+        backFallback="Home"
+        title="Notifications"
+        subtitle="Circulars & notices"
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: 48, gap: 14 }}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingTop: 18, paddingBottom: 40, gap: 14 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && notifications.length > 0}
+            onRefresh={() => void dispatch(fetchNotificationsThunk())}
+            tintColor={Colors.primary}
+            colors={[Colors.primary]}
+          />
+        }
       >
         {/* Page Heading & Mark All Read Action */}
         <View className="flex-row items-center justify-between pb-1">
@@ -92,13 +109,23 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
               className="px-3 py-1.5 rounded-full border border-primary/30 bg-palePeach shadow-xs"
               onPress={handleMarkAllRead}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
             >
               <Text className="font-manrope-bold text-[11px] text-primary">Mark all read</Text>
             </TouchableOpacity>
           )}
         </View>
 
-        {notifications.length > 0 ? (
+        {loading && notifications.length === 0 ? (
+          <LoadingState message="Loading notifications…" />
+        ) : error && notifications.length === 0 ? (
+          <ErrorState
+            title="Could not load notifications"
+            message={error}
+            onRetry={handleRetry}
+          />
+        ) : notifications.length > 0 ? (
           notifications.map((notif) => {
             const config = typeConfig[notif.type] || typeConfig.update;
             const isRead = Boolean(notif.isRead ?? notif.read);
@@ -157,18 +184,13 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
             );
           })
         ) : (
-          <View className="items-center justify-center py-20 gap-2.5">
-            <View className="w-14 h-14 rounded-[17px] bg-palePeach items-center justify-center mb-1.5">
-              <MaterialIcons name="notifications-none" size={28} color={Colors.primary} />
-            </View>
-            <Text className="font-manrope-extrabold text-[17px] text-textPrimary">All caught up!</Text>
-            <Text className="font-manrope-medium text-[13px] text-textMuted text-center px-8 leading-[18px]">
-              No new notifications. Check back later for updates.
-            </Text>
-          </View>
+          <EmptyState
+            icon="notifications-none"
+            title="All caught up!"
+            message="No new notifications. Check back later for updates."
+          />
         )}
       </ScrollView>
-      <BottomNav activeTab="Home" navigation={navigation} />
     </View>
   );
 };
