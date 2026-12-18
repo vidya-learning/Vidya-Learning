@@ -1,136 +1,303 @@
 # Vidya Learning
 
-Monorepo for the Vidya school-learning platform: student web + mobile apps, an admin/principal mobile app, and the NestJS API.
+Vidya is a monorepo for a school-learning platform with separate student and staff services, student web/mobile clients, and an admin/principal/teacher mobile client.
 
-## Applications
+## Applications and local ports
 
-| Folder | What it is | Stack | Dev URL |
+| Folder | Purpose | Stack | Local URL |
 | --- | --- | --- | --- |
-| `backend/` | Split backend: Student API (`:4000`) + Admin API (`:4100`), shared DB, gRPC | NestJS 11, Fastify 5, gRPC, raw `pg`, Zod, JWT, bcrypt | `http://localhost:4000` (student), `http://localhost:4100` (admin) |
-| `student-web/` | Student web portal (Classes 6–10) | React 19, Vite, TypeScript | `http://localhost:5174` |
-| `student-mobile/` | Student mobile app | Expo 58, React Native 0.88, NativeWind, Redux Toolkit | Expo (`npm run web` / Expo Go) |
-| `admin-mobile/` | Admin / Principal mobile app (organisation signup + signin) | Expo 58, React Native 0.88, NativeWind, Redux Toolkit | Expo (`npm run web`) |
+| `backend/` | Student API, Admin API, shared PostgreSQL database and gRPC | NestJS 11, Fastify 5, PostgreSQL, gRPC, JWT | Student `:4000`, Admin `:4100` |
+| `student-web/` | Student browser portal | React 19, Vite | `http://localhost:5174` |
+| `student-mobile/` | Student app | Expo 58, React Native, NativeWind, Redux Toolkit | Expo web normally `:8081` |
+| `admin-mobile/` | Principal, admin and teacher app | Expo 58, React Native, NativeWind, Redux Toolkit | Expo web always `:8083` |
 
-All front-ends share the **Terracotta + Cream** design tokens, Manrope/Inter fonts, and API-client conventions.
+Both mobile apps use the shared Vidya Terracotta + Cream design language, Manrope/Inter typography, safe-area layouts, accessible touch targets, and consistent loading/error/empty states.
 
 ## Repository layout
 
-```
-backend/        API + DB migrations/seeds (src/modules/<feature>, db/migrations, db/seeds)
-student-web/    Vite SPA
-student-mobile/ Expo student app
-admin-mobile/   Expo admin app
-.github/        CI workflows, PR template, CODEOWNERS
+```text
+backend/        NestJS APIs, gRPC services, migrations and seeds
+student-web/    Vite student web application
+student-mobile/ Expo student application
+admin-mobile/   Expo admin/principal/teacher application
+.github/        CI workflows and repository configuration
 ```
 
 ## Prerequisites
 
 - Node.js 22+
-- PostgreSQL 16+ running locally (database/user/password can be anything matching your `.env`)
-- Expo Go or a simulator for the mobile apps (optional)
+- PostgreSQL 16+ or 18+
+- npm
+- Expo Go or an Android/iOS simulator for native testing (optional)
 
-## Setup
+## First-time setup
 
-Each folder is a standalone project with its own `.env.example` and `.gitignore`.
+Each application has its own `.env.example`, `.env`, `package.json`, lockfile and `node_modules`. Never commit `.env` files.
 
 ### 1. Backend
 
-```bash
-cd backend
-cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
+```powershell
+cd C:\Users\hp\Desktop\Vidya\backend
+Copy-Item .env.example .env
 npm install
 npm run db:migrate
 npm run db:seed
-npm run dev               # Student API :4000 + Admin API :4100 (gRPC :50051/:50052)
+npm run dev
 ```
 
-Swagger: `http://localhost:4000/docs` (student) and `http://localhost:4100/docs` (admin).
-See [`backend/docs/services.md`](backend/docs/services.md) for the split architecture,
-gRPC contracts, env vars and Dockerfiles (`Dockerfile.student` / `Dockerfile.admin`).
+`npm run dev` starts both services:
 
-Checks: `npm run typecheck`, `npm test`, `npm run build`.
+| Service | REST | gRPC |
+| --- | --- | --- |
+| Student | `http://localhost:4000` | `50051` |
+| Admin | `http://localhost:4100` | `50052` |
+
+Health checks:
+
+```text
+http://localhost:4000/health
+http://localhost:4100/health
+```
+
+Swagger:
+
+```text
+http://localhost:4000/docs
+http://localhost:4100/docs
+```
+
+#### PostgreSQL on Windows
+
+The standard `.env.example` uses PostgreSQL port `5432`:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_USERNAME=vidya
+DB_PASSWORD=vidya
+DB_NAME=vidya
+```
+
+If the local Windows PostgreSQL service cannot be started without administrator access, use a local PostgreSQL instance on another port. For the development fallback used on this machine:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=55432
+DB_USERNAME=vidya
+DB_PASSWORD=vidya
+DB_NAME=vidya
+```
+
+Do not run `npm run dev` twice. A second backend instance causes `EADDRINUSE` errors on ports `4000`, `4100`, `50051` or `50052`.
 
 ### 2. Student web
 
-```bash
-cd student-web
-cp .env.example .env
+```powershell
+cd C:\Users\hp\Desktop\Vidya\student-web
+Copy-Item .env.example .env
 npm install
-npm run dev               # http://localhost:5174
+npm run dev
 ```
-
-Checks: `npm run lint`, `npm run build`.
 
 ### 3. Student mobile
 
-```bash
-cd student-mobile
-cp .env.example .env
+```powershell
+cd C:\Users\hp\Desktop\Vidya\student-mobile
+Copy-Item .env.example .env
 npm install
-npm run web               # Expo web (uses :8081)
+npm run web
 ```
 
-Checks: `npm run typecheck`, `npm test`, `npm run lint`.
+Student mobile uses:
+
+```env
+EXPO_PUBLIC_API_URL=http://localhost:4000
+```
+
+If port `8081` is already used:
+
+```powershell
+npm run web -- --port 8084
+```
 
 ### 4. Admin mobile
 
-```bash
-cd admin-mobile
-cp .env.example .env
+```powershell
+cd C:\Users\hp\Desktop\Vidya\admin-mobile
+Copy-Item .env.example .env
 npm install
-npm run web               # Expo web (pass --port 8082 if 8081 is taken)
+npm run web
 ```
 
-Checks: `npm run typecheck`, `npm run lint`.
+Admin mobile uses:
 
-## Demo accounts (after `npm run db:seed`)
+```env
+EXPO_PUBLIC_API_URL=http://localhost:4100
+```
 
-| Role | Email | Password | Notes |
+Admin mobile always uses Expo web port `8083`, so it will not prompt when student mobile is using `8081`. The API port and Expo web port are different.
+
+## Demo accounts
+
+Run `npm run db:seed` in `backend/` first.
+
+| Role | Email | Password | Use |
 | --- | --- | --- | --- |
 | Student | `student@vidya.test` | `StudentDemo1!` | Onboarded Class 8 student |
-| Student (not onboarded) | `meera.iyer@vidya.test` | `StudentDemo1!` | Exercises onboarding flow |
-| Principal (admin) | `principal@vidya.test` | `PrincipalDemo1!` | Linked to ZPHS Gajuwaka, can use `admin-mobile` |
-| Teacher (faculty) | `teacher@vidya.test` | `TeacherDemo1!` | Seeded for the upcoming faculty surface |
-| Super Admin (platform) | `superadmin@vidya.app` | `SuperAdmin@123` | Hard-coded operator; override via `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` |
+| Student not onboarded | `meera.iyer@vidya.test` | `StudentDemo1!` | Onboarding flow |
+| Principal/admin | `principal@vidya.test` | `PrincipalDemo1!` | Admin dashboard and management |
+| Teacher | `teacher@vidya.test` | `TeacherDemo1!` | Teacher workspace |
+| Super admin | `superadmin@vidya.app` | `SuperAdmin@123` | Platform console |
 
-The seed is idempotent: re-run `npm run db:seed` any time to refresh demo data.
+The seed is idempotent and can be run again to restore demo data.
 
-## API surface (`/api/v1`)
+## Navigation and UX
 
-- **Student auth** — `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
-- **Admin auth** — `POST /admin/auth/signup`, `POST /admin/auth/login`, `POST /admin/auth/refresh`, `POST /admin/auth/logout`, `GET /admin/auth/me`
-- **Super admin auth** — `POST /super-admin/auth/login`, `GET /super-admin/auth/me` (single hard-coded platform operator)
-- **Super admin organisations** — `GET /super-admin/organisations`, `GET /super-admin/organisations/suggest-short-name?schoolName=...`, `POST /super-admin/organisations` (create organisation + provisions principal principal@<shortName>.org with one-time temp password)
-- **Students** — profile, onboarding, avatar, settings, reading progress, bookmarks
-- **Schools / curriculum** — school directory, classes → subjects → chapters → sections
-- **Learning** — sessions, doubts, tasks, glossary, gamification
-- **Notifications, study materials/PDFs, support**
+### Student mobile
 
-Role rules: student tokens get `403` on admin routes and admin tokens get `403` on student routes. See `backend/docs/api-guide.md` and Swagger.
+- Original per-screen bottom navbar restored: Home, Learn and Profile.
+- Persistent bottom navigation treatment on detail screens.
+- Tab state preservation when switching between Home, Learn and Profile.
+- Slide, fade and modal transitions with gesture back support.
+- Clear circular arrow back buttons with sensible fallback routes.
+- Unread notification badges.
+- Continue Learning progress cards.
+- Loading skeleton cards.
+- Snackbar feedback for actions such as bookmark removal.
+- Offline/saved-data banners with retry actions.
+- Accessible labels, selected states, alerts and progress indicators.
+
+### Admin mobile
+
+- Role-aware bottom navbar:
+  - Admin/principal: Home, Manage, Profile.
+  - Teacher: Home, Teach, Profile.
+- Teacher floating Create Activity action.
+- Same warm visual language, spacing, card styles and safe-area handling as student mobile.
+- Clear arrow back controls and animated stack transitions.
+- Loading placeholders, retry/error feedback and offline indicators.
+- Existing teacher capabilities remain available: attendance, announcements, doubts, activities and study materials.
+- Existing admin capabilities remain available: accounts, school management, curriculum, assignments, results and settings.
+
+## API surface
+
+The APIs are served under `/api/v1`.
+
+- Student authentication, profile, onboarding and avatar
+- Admin and teacher authentication
+- Super-admin authentication and organisation provisioning
+- Student curriculum: classes, subjects, chapters and sections
+- Progress, bookmarks, learning sessions, doubts, tasks and glossary
+- Attendance, results, announcements and study materials
+- Notifications and support complaints
+- Admin account, school, curriculum, assignment and settings management
+
+Student tokens cannot access admin routes, and admin tokens cannot access student routes.
+
+See:
+
+- [`backend/docs/services.md`](backend/docs/services.md)
+- [`backend/docs/api-guide.md`](backend/docs/api-guide.md)
+- Swagger at the URLs listed above
+
+## Verification commands
+
+### Backend
+
+```powershell
+cd backend
+npm run typecheck
+npm test
+npm run build
+```
+
+### Student mobile
+
+```powershell
+cd student-mobile
+npm run typecheck
+npm run lint
+npm test
+```
+
+### Admin mobile
+
+```powershell
+cd admin-mobile
+npm run typecheck
+npm run lint
+npm test
+```
+
+### Student web
+
+```powershell
+cd student-web
+npm run lint
+npm run build
+```
+
+## Troubleshooting
+
+### `ECONNREFUSED 127.0.0.1:5432`
+
+PostgreSQL is not running on the configured port. Start PostgreSQL or update `backend/.env` to the actual local port, then rerun:
+
+```powershell
+npm run db:migrate
+npm run db:seed
+```
+
+### `EADDRINUSE` on backend ports
+
+Only one `npm run dev` process should run. Stop the existing backend terminal with `Ctrl+C`, then start it once.
+
+### `Internal server error` during sign-in
+
+Check the backend health endpoints first. Sign-in requires a working database because security events and sessions are persisted:
+
+```text
+http://localhost:4000/health
+http://localhost:4100/health
+```
+
+### Expo port already in use
+
+Student mobile uses `8081` and admin mobile uses `8083`. If either port is occupied, stop the old Expo process before restarting:
+
+```powershell
+# In the relevant Expo terminal:
+Ctrl+C
+npm run web
+```
+
+This does not require changing `EXPO_PUBLIC_API_URL`; that variable points to the backend API.
 
 ## CI
 
-Every push/PR runs path-filtered workflows in `.github/workflows/`:
+The repository runs these workflows for pushes and pull requests targeting `main`:
 
-| Workflow | Runs |
+| Workflow | Checks |
 | --- | --- |
-| `backend-ci.yml` | typecheck, tests, build |
-| `student-web-ci.yml` | lint, build |
-| `student-mobile-ci.yml` | typecheck, tests, lint |
-| `admin-mobile-ci.yml` | typecheck, lint |
-| `migrate.yml` | manual DB migration (`workflow_dispatch`) |
+| `backend-ci.yml` | Typecheck, tests and build |
+| `student-mobile-ci.yml` | Typecheck, tests and lint |
+| `admin-mobile-ci.yml` | Typecheck, tests and lint |
+| `student-web-ci.yml` | Lint and production build |
+| `migrate.yml` | Manual database migration workflow |
 
-## Collaboration workflow
+## Git workflow
 
-`main` is the protected branch. Changes land through pull requests:
+```powershell
+git checkout main
+git pull --ff-only origin main
 
-1. Create a branch: `git checkout -b feat/your-feature`
-2. Commit and push: `git push -u origin feat/your-feature`
-3. Open a PR against `main` (the PR template lists the checks to run).
-4. Wait for the CI workflow(s) to pass and for the owner's review.
-5. The owner merges the PR; direct pushes to `main` are blocked.
+git checkout -b feat/your-feature
+git add .
+git commit -m "describe your change"
+git push -u origin feat/your-feature
+```
 
-Never commit real `.env` files, secrets, database dumps, or `node_modules/`.
+Open a pull request against `main`, wait for CI and review, then merge through GitHub. Never commit real `.env` files, secrets, database dumps or `node_modules`.
 
 ## Contributors
 
