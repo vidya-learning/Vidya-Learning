@@ -1,0 +1,123 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-vidya}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-vidya}
+      POSTGRES_DB: ${DB_NAME:-vidya}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - vidya-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-vidya} -d ${DB_NAME:-vidya}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.migrate
+    environment: &backend-env
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-vidya}
+      DB_PASSWORD: ${DB_PASSWORD:-vidya}
+      DB_NAME: ${DB_NAME:-vidya}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: npm run db:migrate
+    restart: "no"
+
+  seed:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.migrate
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: npm run db:seed
+    restart: "no"
+
+  student-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.student
+    environment:
+      <<: *backend-env
+      STUDENT_API_PORT: 4000
+      ADMIN_API_PORT: 4100
+      STUDENT_GRPC_PORT: 50051
+      ADMIN_GRPC_PORT: 50052
+      ADMIN_GRPC_URL: admin-api:50052
+    ports:
+      - "4000:4000"
+    expose:
+      - "50051"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  admin-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.admin
+    environment:
+      <<: *backend-env
+      STUDENT_GRPC_URL: student-api:50051
+      ADMIN_API_PORT: 4100
+      STUDENT_API_PORT: 4000
+      STUDENT_GRPC_PORT: 50051
+      ADMIN_GRPC_PORT: 50052
+    ports:
+      - "4100:4100"
+    expose:
+      - "50052"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  student-web:
+    build:
+      context: ./student-web
+      args:
+        VITE_API_BASE_URL: http://localhost:4000
+    ports:
+      - "5174:80"
+    depends_on:
+      - student-api
+    restart: unless-stopped
+
+  student-mobile:
+    build:
+      context: ./student-mobile
+    environment:
+      EXPO_PUBLIC_API_URL: http://localhost:4000
+    command: npx expo start --web --host lan --port 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      - student-api
+    restart: unless-stopped
+
+  admin-mobile:
+    build:
+      context: ./admin-mobile
+    environment:
+      EXPO_PUBLIC_API_URL: http://localhost:4100
+    command: npx expo start --web --host lan --port 8083
+    ports:
+      - "8083:8083"
+    depends_on:
+      - admin-api
+    restart: unless-stopped
+
+volumes:
+  vidya-postgres-data:

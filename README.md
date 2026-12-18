@@ -8,8 +8,8 @@ Vidya is a monorepo for a school-learning platform with separate student and sta
 | --- | --- | --- | --- |
 | `backend/` | Student API, Admin API, shared PostgreSQL database and gRPC | NestJS 11, Fastify 5, PostgreSQL, gRPC, JWT | Student `:4000`, Admin `:4100` |
 | `student-web/` | Student browser portal | React 19, Vite | `http://localhost:5174` |
-| `student-mobile/` | Student app | Expo 58, React Native, NativeWind, Redux Toolkit | Expo web normally `:8081` |
-| `admin-mobile/` | Principal, admin and teacher app | Expo 58, React Native, NativeWind, Redux Toolkit | Expo web always `:8083` |
+| `student-mobile/` | Student app | Expo 58, React Native, NativeWind, Redux Toolkit | `http://localhost:8081` |
+| `admin-mobile/` | Principal, admin and teacher app | Expo 58, React Native, NativeWind, Redux Toolkit | `http://localhost:8083` |
 
 Both mobile apps use the shared Vidya Terracotta + Cream design language, Manrope/Inter typography, safe-area layouts, accessible touch targets, and consistent loading/error/empty states.
 
@@ -25,32 +25,76 @@ admin-mobile/   Expo admin/principal/teacher application
 
 ## Prerequisites
 
-- Node.js 22+
-- PostgreSQL 16+ or 18+
-- npm
+- Docker Desktop with Docker Compose
 - Expo Go or an Android/iOS simulator for native testing (optional)
 
-## First-time setup
+Node.js and PostgreSQL are not required on the host for the Docker workflow.
 
-Each application has its own `.env.example`, `.env`, `package.json`, lockfile and `node_modules`. Never commit `.env` files.
+## Docker setup
 
-### 1. Backend
+The complete local stack runs in Docker:
+
+- PostgreSQL with a persistent named volume
+- Database migrations and demo seed data
+- Student API and gRPC service
+- Admin API and gRPC service
+- Student web portal
+- Student Expo web app
+- Admin Expo web app
+
+The browser-facing apps use `localhost` API URLs, while the backend containers use Docker service names for internal database/gRPC communication.
+
+### First run
 
 ```powershell
-cd C:\Users\hp\Desktop\Vidya\backend
-Copy-Item .env.example .env
-npm install
-npm run db:migrate
-npm run db:seed
-npm run dev
+cd C:\Users\hp\Desktop\Vidya
+make init
+make up
 ```
 
-`npm run dev` starts both services:
+`make init` pulls PostgreSQL, builds the images, starts the database, applies migrations, and seeds demo data. `make up` starts the complete stack.
 
-| Service | REST | gRPC |
-| --- | --- | --- |
-| Student | `http://localhost:4000` | `50051` |
-| Admin | `http://localhost:4100` | `50052` |
+If GNU Make is unavailable, use the equivalent commands:
+
+```powershell
+docker compose pull postgres
+docker compose build
+docker compose run --rm migrate
+docker compose run --rm seed
+docker compose up -d
+```
+
+### Daily commands
+
+```text
+make up       Start all services
+make down     Stop services and keep database data
+make restart  Restart the complete stack
+make logs     Follow all service logs
+make ps       Show service status
+make clean    Stop services and delete the database volume
+```
+
+Equivalent Docker commands:
+
+```powershell
+docker compose up -d
+docker compose down
+docker compose logs -f
+docker compose ps
+docker compose down -v --remove-orphans
+```
+
+### Docker service ports
+
+| Service | Host port | Container port |
+| --- | ---: | ---: |
+| PostgreSQL | `5432` | `5432` |
+| Student REST API | `4000` | `4000` |
+| Admin REST API | `4100` | `4100` |
+| Student Expo web | `8081` | `8081` |
+| Admin Expo web | `8083` | `8083` |
+| Student web | `5174` | `80` |
 
 Health checks:
 
@@ -66,76 +110,7 @@ http://localhost:4000/docs
 http://localhost:4100/docs
 ```
 
-#### PostgreSQL on Windows
-
-The standard `.env.example` uses PostgreSQL port `5432`:
-
-```env
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_USERNAME=vidya
-DB_PASSWORD=vidya
-DB_NAME=vidya
-```
-
-If the local Windows PostgreSQL service cannot be started without administrator access, use a local PostgreSQL instance on another port. For the development fallback used on this machine:
-
-```env
-DB_HOST=127.0.0.1
-DB_PORT=55432
-DB_USERNAME=vidya
-DB_PASSWORD=vidya
-DB_NAME=vidya
-```
-
-Do not run `npm run dev` twice. A second backend instance causes `EADDRINUSE` errors on ports `4000`, `4100`, `50051` or `50052`.
-
-### 2. Student web
-
-```powershell
-cd C:\Users\hp\Desktop\Vidya\student-web
-Copy-Item .env.example .env
-npm install
-npm run dev
-```
-
-### 3. Student mobile
-
-```powershell
-cd C:\Users\hp\Desktop\Vidya\student-mobile
-Copy-Item .env.example .env
-npm install
-npm run web
-```
-
-Student mobile uses:
-
-```env
-EXPO_PUBLIC_API_URL=http://localhost:4000
-```
-
-If port `8081` is already used:
-
-```powershell
-npm run web -- --port 8084
-```
-
-### 4. Admin mobile
-
-```powershell
-cd C:\Users\hp\Desktop\Vidya\admin-mobile
-Copy-Item .env.example .env
-npm install
-npm run web
-```
-
-Admin mobile uses:
-
-```env
-EXPO_PUBLIC_API_URL=http://localhost:4100
-```
-
-Admin mobile always uses Expo web port `8083`, so it will not prompt when student mobile is using `8081`. The API port and Expo web port are different.
+The Docker database uses the `vidya-postgres-data` volume, so data survives `make down`. `make clean` deletes it and the next `make init` creates a fresh database.
 
 ## Demo accounts
 
