@@ -9,7 +9,8 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
+import { HeaderBar } from '../components/navigation';
+import { navigateTo } from '../navigation/navigateTo';
 import { StatCard } from '../components/home';
 import { HoverCard, CalloutCard } from '../components/common';
 import { getChapterById } from '../services/curriculumService';
@@ -56,7 +57,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
     <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
       <HeaderBar
-        onProfilePress={() => navigation.navigate('Profile')}
         onNotificationPress={() => navigation.navigate('Notifications')}
       />
 
@@ -79,7 +79,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         {/* Enrolled Academic Curriculum Card (Only Class, School & Progress) */}
         <TouchableOpacity
           className="rounded-[22px] bg-white border border-[#E8DFD8] p-5 shadow-sm gap-4"
-          onPress={() => navigation.navigate('Learn')}
+          onPress={() => navigateTo(navigation, 'Learn')}
           activeOpacity={0.88}
         >
           <View className="flex-row items-center justify-between">
@@ -130,7 +130,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         <View className="flex-row gap-2.5">
           <TouchableOpacity
             className="flex-1 flex-row items-center gap-2.5 bg-primaryDark rounded-2xl py-3.5 px-4"
-            onPress={() => navigation.navigate('Learn')}
+            onPress={() => navigateTo(navigation, 'Learn')}
             activeOpacity={0.85}
           >
             <View className="w-9 h-9 rounded-lg bg-white/20 items-center justify-center">
@@ -220,7 +220,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </View>
           <TouchableOpacity
             className="flex-row items-center gap-1 bg-palePeach px-2.5 py-1 rounded-full border border-border"
-            onPress={() => navigation.navigate('Learn')}
+            onPress={() => navigateTo(navigation, 'Learn')}
             activeOpacity={0.8}
           >
             <Text className="font-manrope-bold text-[11px] text-primary">Class {enrolledGrade}</Text>
@@ -399,7 +399,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           description="Consistent 20-minute daily sessions lead to significantly stronger conceptual retention."
         />
       </ScrollView>
-      <BottomNav activeTab="Home" navigation={navigation} />
     </View>
   );
 };

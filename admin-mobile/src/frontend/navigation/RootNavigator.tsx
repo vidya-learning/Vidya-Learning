@@ -42,7 +42,8 @@ export const RootNavigator: React.FC = () => {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: Colors.surface },
-        animation: 'default',
+        animation: 'slide_from_right',
+        animationDuration: 260,
       }}
     >
       {loading ? (

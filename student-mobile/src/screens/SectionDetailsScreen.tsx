@@ -9,8 +9,9 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { CalloutCard } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { EmptyState, CalloutCard } from '../components/common';
+import { goBackOr } from '../navigation/navigateTo';
 import { getSectionById } from '../services/curriculumService';
 import { getApiErrorMessage } from '../services/apiClient';
 import {
@@ -74,9 +75,16 @@ export const SectionDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
   if (!section || !chapter || !subject || !schoolClass) {
     return (
       <View className="flex-1 bg-white">
-        <HeaderBar showBack onBackPress={() => navigation.goBack()} title="Section Details" />
-        <View className="flex-1 items-center justify-center">
-          <Text className="font-manrope-medium text-sm text-textSecondary">Section not found</Text>
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar showBack backFallback="Learn" title="Section" subtitle="Not available" />
+        <View className="flex-1 justify-center px-5">
+          <EmptyState
+            icon="article"
+            title="Section not found"
+            message="This lesson section may have been moved. Go back and pick another topic."
+            actionLabel="Back to chapter"
+            onAction={() => goBackOr(navigation, 'Learn')}
+          />
         </View>
       </View>
     );
@@ -136,10 +144,9 @@ export const SectionDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Learn"
         title={section.title}
         eyebrow={`${subject.name} · CHAPTER ${chapter.order}`}
-        onProfilePress={() => navigation.navigate("Profile")}
       />
 
       <ScrollView
@@ -354,7 +361,6 @@ export const SectionDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
           </TouchableOpacity>
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

@@ -7,8 +7,9 @@ import {
   StatusBar,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { SearchBar } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { SearchBar, EmptyState } from '../components/common';
+import { goBackOr } from '../navigation/navigateTo';
 import { SubjectCard, LearningProgressCard } from '../components/curriculum';
 import { getClassById } from '../services/curriculumService';
 import { useLearningProgress } from '../hooks/useLearningProgress';
@@ -69,9 +70,16 @@ export const ClassSubjectsScreen: React.FC<Props> = ({ route, navigation }) => {
   if (!schoolClass) {
     return (
       <View className="flex-1 bg-white">
-        <HeaderBar showBack onBackPress={() => navigation.goBack()} title="Subjects" />
-        <View className="items-center justify-center py-10 gap-1.5">
-          <Text className="font-manrope-medium text-sm text-textSecondary">Class curriculum not found.</Text>
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar showBack backFallback="Learn" title="Subjects" />
+        <View className="flex-1 justify-center px-5">
+          <EmptyState
+            icon="school"
+            title="Class curriculum not found"
+            message="This class may not be assigned to your school yet. Go back and choose another class."
+            actionLabel="Back to curriculum"
+            onAction={() => goBackOr(navigation, 'Learn')}
+          />
         </View>
       </View>
     );
@@ -102,10 +110,9 @@ export const ClassSubjectsScreen: React.FC<Props> = ({ route, navigation }) => {
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Learn"
         title={schoolClass.title}
         subtitle={`${schoolClass.subjects.length} Subjects`}
-        onProfilePress={() => navigation.navigate("Profile")}
       />
 
       <ScrollView
@@ -250,7 +257,6 @@ export const ClassSubjectsScreen: React.FC<Props> = ({ route, navigation }) => {
           )}
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

@@ -34,42 +34,38 @@ const initialState: NotificationsState = {
 export const fetchNotificationsThunk = createAsyncThunk<NotificationItem[]>(
   'notifications/fetchNotifications',
   async () => {
-    try {
-      const data = await notificationsApi.getNotifications();
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((n: any): NotificationItem => {
-          const isRead = Boolean(n.isRead ?? n.read);
-          return {
-            id: String(n.id),
-            title: n.title || '',
-            message: n.body || n.message || '',
-            body: n.body || n.message || '',
-            detailedBody: n.detailedBody || n.detail || n.body || n.message || '',
-            type: n.type || 'update',
-            isRead,
-            read: isRead,
-            createdAt:
-              typeof n.createdAt === 'string'
-                ? new Date(n.createdAt).getTime()
-                : (n.createdAt || Date.now()),
-            icon:
-              n.icon ||
-              (n.type === 'reminder'
-                ? 'alarm'
-                : n.type === 'achievement'
-                ? 'emoji-events'
-                : n.type === 'system'
-                ? 'school'
-                : 'campaign'),
-            actionRoute: n.actionRoute,
-            actionLabel: n.actionLabel,
-          };
-        });
-      }
-      return [];
-    } catch {
-      return [];
+    const data = await notificationsApi.getNotifications();
+    if (Array.isArray(data)) {
+      return data.map((n: any): NotificationItem => {
+        const isRead = Boolean(n.isRead ?? n.read);
+        return {
+          id: String(n.id),
+          title: n.title || '',
+          message: n.body || n.message || '',
+          body: n.body || n.message || '',
+          detailedBody: n.detailedBody || n.detail || n.body || n.message || '',
+          type: n.type || 'update',
+          isRead,
+          read: isRead,
+          createdAt:
+            typeof n.createdAt === 'string'
+              ? new Date(n.createdAt).getTime()
+              : (n.createdAt || Date.now()),
+          icon:
+            n.icon ||
+            (n.type === 'reminder'
+              ? 'alarm'
+              : n.type === 'achievement'
+              ? 'emoji-events'
+              : n.type === 'system'
+              ? 'school'
+              : 'campaign'),
+          actionRoute: n.actionRoute,
+          actionLabel: n.actionLabel,
+        };
+      });
     }
+    return [];
   }
 );
 
@@ -114,9 +110,11 @@ const notificationsSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(fetchNotificationsThunk.pending, (state) => {
       state.loading = true;
+      state.error = null;
     });
     builder.addCase(fetchNotificationsThunk.fulfilled, (state, action) => {
       state.loading = false;
+      state.error = null;
       state.items = action.payload;
       state.unreadCount = action.payload.filter((n) => !n.isRead).length;
     });

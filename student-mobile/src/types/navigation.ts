@@ -1,6 +1,23 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
+export type TabRootScreen = 'Home' | 'Learn' | 'Profile';
+
+export type MainTabRouteName = 'HomeTab' | 'LearnTab' | 'ProfileTab';
+
+/**
+ * Flat screen map shared by every tab stack so secondary screens can be pushed
+ * from whichever tab the student is currently on (keeping that tab active and
+ * preserving back-to-previous-screen behaviour).
+ */
 export type RootStackParamList = {
   Loading?: undefined;
-  Login: undefined;
+  Login?: undefined;
+  Main:
+    | {
+        screen?: string;
+        params?: Record<string, unknown>;
+      }
+    | undefined;
   StudentOnboarding: { isEdit?: boolean; step?: number } | undefined;
   Home: undefined;
   Learn: undefined;
@@ -24,4 +41,10 @@ export type RootStackParamList = {
   ContactUs: undefined;
   Attendance: undefined;
   Results: undefined;
+};
+
+export type MainTabParamList = {
+  HomeTab: NavigatorScreenParams<Record<string, unknown>> | undefined;
+  LearnTab: NavigatorScreenParams<Record<string, unknown>> | undefined;
+  ProfileTab: NavigatorScreenParams<Record<string, unknown>> | undefined;
 };

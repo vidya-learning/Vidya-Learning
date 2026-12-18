@@ -15,8 +15,9 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import Colors from '../constants/colors';
 
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { PageIntro, HoverCard } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { PageIntro, HoverCard, EmptyState, ErrorState, LoadingState } from '../components/common';
+import { navigateTo } from '../navigation/navigateTo';
 
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { getApiErrorMessage } from '../services/apiClient';
@@ -110,14 +111,19 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
   const showEmptyState =
     !showInitialLoading && !bookmarksError && bookmarks.length === 0;
 
+  const handleRetry = () => {
+    void refreshData(true);
+  };
+
   return (
     <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
 
       <HeaderBar
+        showBack
+        backFallback="Learn"
         title="Bookmarks"
         subtitle="Saved chapters and study notes."
-        onProfilePress={() => navigation.navigate('Profile')}
       />
 
       <ScrollView
@@ -144,34 +150,13 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
           title="Saved Bookmarks"
         />
 
-        {bookmarksError && (
-          <View
-            className="rounded-2xl p-4 gap-2"
-            style={{
-              backgroundColor: Colors.errorBg,
-              borderWidth: 1,
-              borderColor: Colors.error,
-            }}
-          >
-            <Text
-              className="font-manrope-semibold text-[13px]"
-              style={{ color: Colors.error }}
-            >
-              {bookmarksError}
-            </Text>
-
-            <TouchableOpacity
-              className="self-start"
-              onPress={() => refreshData(true)}
-            >
-              <Text
-                className="font-manrope-bold text-xs"
-                style={{ color: Colors.error }}
-              >
-                Try again
-              </Text>
-            </TouchableOpacity>
-          </View>
+        {bookmarksError && bookmarks.length > 0 && (
+          <ErrorState
+            compact
+            title="Could not refresh bookmarks"
+            message={bookmarksError}
+            onRetry={handleRetry}
+          />
         )}
 
         {bookmarksSource === 'cache' && (
@@ -189,12 +174,13 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
         )}
 
         {showInitialLoading ? (
-          <View className="items-center justify-center py-20 gap-3">
-            <ActivityIndicator size="large" color={Colors.primary} />
-            <Text className="font-manrope-medium text-[13px] text-textMuted">
-              Loading your bookmarks…
-            </Text>
-          </View>
+          <LoadingState message="Loading your bookmarks…" />
+        ) : bookmarksError && bookmarks.length === 0 ? (
+          <ErrorState
+            title="Could not load bookmarks"
+            message={bookmarksError}
+            onRetry={handleRetry}
+          />
         ) : bookmarks.length > 0 ? (
           <View className="gap-3">
             {bookmarks.map((bm) => {
@@ -304,27 +290,15 @@ export const BookmarksScreen: React.FC<Props> = ({ navigation }) => {
             })}
           </View>
         ) : showEmptyState ? (
-          <View className="items-center justify-center py-20 gap-2.5">
-            <View className="w-[54px] h-[54px] rounded-[17px] bg-palePeach items-center justify-center mb-1.5">
-              <MaterialIcons
-                name="bookmark-border"
-                size={28}
-                color={Colors.primary}
-              />
-            </View>
-
-            <Text className="font-manrope-extrabold text-[17px] text-textPrimary">
-              No bookmarks yet
-            </Text>
-
-            <Text className="font-manrope-medium text-[13px] text-textMuted text-center px-8 leading-[18px]">
-              Save important chapters while reading to find them quickly here.
-            </Text>
-          </View>
+          <EmptyState
+            icon="bookmark-border"
+            title="No bookmarks yet"
+            message="Save important chapters while reading to find them quickly here."
+            actionLabel="Browse curriculum"
+            onAction={() => navigateTo(navigation, 'Learn')}
+          />
         ) : null}
       </ScrollView>
-
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

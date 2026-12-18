@@ -10,6 +10,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
+import { BackButton } from '../components/BackButton';
 import { attendanceApi, getApiErrorMessage } from '../../backend/api/apiClient';
 import type {
   AttendanceClassItem,
@@ -232,15 +233,12 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row items-center justify-between mb-4">
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.75}
-            className="w-10 h-10 rounded-xl border border-border bg-white items-center justify-center"
-          >
-            <MaterialIcons name="arrow-back" size={20} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <View className="flex-1 ml-3">
+        <View className="flex-row items-center mb-4" style={{ gap: 12 }}>
+          <BackButton
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+            accessibilityLabel="Back to dashboard"
+          />
+          <View className="flex-1">
             <Text className="font-manrope-extrabold text-[10px] text-primary tracking-widest uppercase">
               Daily Attendance
             </Text>

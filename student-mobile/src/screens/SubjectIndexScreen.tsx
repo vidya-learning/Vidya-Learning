@@ -10,8 +10,9 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { SearchBar, HoverCard } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { SearchBar, HoverCard, EmptyState } from '../components/common';
+import { goBackOr } from '../navigation/navigateTo';
 import { ChapterListItem } from '../components/curriculum';
 import { getSubjectById } from '../services/curriculumService';
 import { getApiErrorMessage } from '../services/apiClient';
@@ -71,9 +72,16 @@ export const SubjectIndexScreen: React.FC<Props> = ({ route, navigation }) => {
   if (!subject || !schoolClass) {
     return (
       <View className="flex-1 bg-white">
-        <HeaderBar showBack onBackPress={() => navigation.goBack()} title="Subject Index" />
-        <View className="items-center justify-center py-8 gap-1.5">
-          <Text className="font-manrope-extrabold text-[15px] text-textPrimary">Subject not found</Text>
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar showBack backFallback="Learn" title="Subject Index" />
+        <View className="flex-1 justify-center px-5">
+          <EmptyState
+            icon="auto-stories"
+            title="Subject not found"
+            message="We couldn't find this subject in your curriculum. Go back and choose another subject."
+            actionLabel="Back to curriculum"
+            onAction={() => goBackOr(navigation, 'Learn')}
+          />
         </View>
       </View>
     );
@@ -97,10 +105,9 @@ export const SubjectIndexScreen: React.FC<Props> = ({ route, navigation }) => {
       <StatusBar barStyle="dark-content" />
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Learn"
         title={subject.name}
         subtitle={schoolClass.title}
-        onProfilePress={() => navigation.navigate("Profile")}
       />
 
       <ScrollView
@@ -315,7 +322,6 @@ export const SubjectIndexScreen: React.FC<Props> = ({ route, navigation }) => {
           )}
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };

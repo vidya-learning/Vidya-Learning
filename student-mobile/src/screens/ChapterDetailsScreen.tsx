@@ -10,8 +10,9 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
-import { HeaderBar, BottomNav } from '../components/navigation';
-import { CalloutCard } from '../components/common';
+import { HeaderBar } from '../components/navigation';
+import { CalloutCard, EmptyState } from '../components/common';
+import { goBackOr } from '../navigation/navigateTo';
 import { getChapterById } from '../services/curriculumService';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useAppDispatch, useAppSelector, fetchChapterThunk } from '../store';
@@ -62,11 +63,16 @@ export const ChapterDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
   if (!chapter || !subject || !schoolClass) {
     return (
       <View className="flex-1 bg-white">
-        <View className="h-14 flex-row items-center justify-between px-5 bg-white border-b border-border">
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <MaterialIcons name="arrow-back" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <Text className="font-manrope-bold text-sm text-textPrimary ml-2">Chapter not found</Text>
+        <StatusBar barStyle="dark-content" />
+        <HeaderBar showBack backFallback="Learn" title="Chapter" subtitle="Not available" />
+        <View className="flex-1 justify-center px-5">
+          <EmptyState
+            icon="menu-book"
+            title="Chapter not found"
+            message="This chapter may have been moved or is still loading. Go back and choose another chapter."
+            actionLabel="Back to chapters"
+            onAction={() => goBackOr(navigation, 'Learn')}
+          />
         </View>
       </View>
     );
@@ -113,10 +119,9 @@ export const ChapterDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
 
       <HeaderBar
         showBack
-        onBackPress={() => navigation.goBack()}
+        backFallback="Learn"
         title={chapter.title}
-        subtitle={`${subject.name} • Chapter ${chapter.order}`}
-        onProfilePress={() => navigation.navigate("Profile")}
+        subtitle={`${subject.name} · Chapter ${chapter.order}`}
       />
 
       <ScrollView
@@ -462,7 +467,6 @@ export const ChapterDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
           )}
         </View>
       </ScrollView>
-      <BottomNav activeTab="Learn" navigation={navigation} />
     </View>
   );
 };
