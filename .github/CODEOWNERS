@@ -8,9 +8,9 @@
 /.github/ @23f3001167
 
 # Build / test / lint commands used by CI
-/backend/package.json @23f3001167
-/backend/package-lock.json @23f3001167
-/backend/db/package.json @23f3001167
+/student-backend/package.json @23f3001167
+/student-backend/package-lock.json @23f3001167
+/student-backend/db/package.json @23f3001167
 
 /admin-mobile/package.json @23f3001167
 /admin-mobile/package-lock.json @23f3001167
@@ -20,3 +20,7 @@
 
 /student-web/package.json @23f3001167
 /student-web/package-lock.json @23f3001167
+
+/admin-backend/package.json @23f3001167
+/admin-backend/package-lock.json @23f3001167
+/admin-backend/db/package.json @23f3001167

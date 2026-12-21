@@ -6,7 +6,8 @@ Vidya is a monorepo for a school-learning platform with separate student and sta
 
 | Folder | Purpose | Stack | Local URL |
 | --- | --- | --- | --- |
-| `backend/` | Student API, Admin API, shared PostgreSQL database and gRPC | NestJS 11, Fastify 5, PostgreSQL, gRPC, JWT | Student `:4000`, Admin `:4100` |
+| `student-backend/` | Student API and student-facing modules | NestJS 11, Fastify 5, PostgreSQL, gRPC, JWT | Student `:4000` |
+| `admin-backend/` | Admin, principal and faculty API | NestJS 11, Fastify 5, PostgreSQL, gRPC, JWT | Admin `:4100` |
 | `student-web/` | Student browser portal | React 19, Vite | `http://localhost:5174` |
 | `student-mobile/` | Student app | Expo 58, React Native, NativeWind, Redux Toolkit | `http://localhost:8081` |
 | `admin-mobile/` | Principal, admin and teacher app | Expo 58, React Native, NativeWind, Redux Toolkit | `http://localhost:8083` |
@@ -16,7 +17,8 @@ Both mobile apps use the shared Vidya Terracotta + Cream design language, Manrop
 ## Repository layout
 
 ```text
-backend/        NestJS APIs, gRPC services, migrations and seeds
+student-backend/ Student API, migrations and student gRPC client
+admin-backend/   Admin/faculty API and management modules
 student-web/    Vite student web application
 student-mobile/ Expo student application
 admin-mobile/   Expo admin/principal/teacher application
@@ -114,7 +116,7 @@ The Docker database uses the `vidya-postgres-data` volume, so data survives `mak
 
 ## Demo accounts
 
-Run `npm run db:seed` in `backend/` first.
+Run `npm run db:seed` in `student-backend/` (the migration/seed owner) first.
 
 | Role | Email | Password | Use |
 | --- | --- | --- | --- |
@@ -171,16 +173,25 @@ Student tokens cannot access admin routes, and admin tokens cannot access studen
 
 See:
 
-- [`backend/docs/services.md`](backend/docs/services.md)
-- [`backend/docs/api-guide.md`](backend/docs/api-guide.md)
+- [`student-backend/docs/services.md`](student-backend/docs/services.md)
+- [`student-backend/docs/api-guide.md`](student-backend/docs/api-guide.md)
 - Swagger at the URLs listed above
 
 ## Verification commands
 
-### Backend
+### Student backend
 
 ```powershell
-cd backend
+cd student-backend
+npm run typecheck
+npm test
+npm run build
+```
+
+### Admin backend
+
+```powershell
+cd admin-backend
 npm run typecheck
 npm test
 npm run build
@@ -216,7 +227,7 @@ npm run build
 
 ### `ECONNREFUSED 127.0.0.1:5432`
 
-PostgreSQL is not running on the configured port. Start PostgreSQL or update `backend/.env` to the actual local port, then rerun:
+PostgreSQL is not running on the configured port. Start PostgreSQL or update `student-backend/.env` to the actual local port, then rerun:
 
 ```powershell
 npm run db:migrate

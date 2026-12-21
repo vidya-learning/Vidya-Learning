@@ -24,9 +24,9 @@ npm run lint
 ```
 
 API: `/api/v1/admin/auth/{signup,login,refresh,logout,me}` for organisations and
-`/api/v1/super-admin/auth/{login,me}` for the platform console (see `backend/docs/api-guide.md`).
+`/api/v1/super-admin/auth/{login,me}` for the platform console (see `admin-backend/docs/api-guide.md`).
 
-Demo principal (after `npm run db:seed` in `backend/`): `principal@vidya.test` / `PrincipalDemo1!`.
+Demo principal (after `npm run db:seed` in `student-backend/`): `principal@vidya.test` / `PrincipalDemo1!`.
 
 Super Admin defaults (override with `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in the API
 environment): `superadmin@vidya.app` / `SuperAdmin@123`. Open it from
@@ -54,7 +54,7 @@ Backend routes: `POST /api/v1/admin/students`, `POST /api/v1/admin/teachers`,
 and `PATCH /api/v1/admin/profile`. Run backend migrations before starting.
 
 The app source is split into a UI layer (`frontend/`) and a data/API layer
-(`backend/`), so screens never talk to axios or Redux directly.
+(`src/backend/`), so screens never talk to axios or Redux directly.
 
 ```
 App.tsx                             fonts, phone frame, providers
@@ -80,7 +80,6 @@ src/backend/                        data, state and API access
 assets/                             logo and static files
 ```
 
-Rule of thumb: add UI to `frontend/`, add requests/state/types to `backend/`.
+Rule of thumb: add UI to `frontend/`, add requests/state/types to `src/backend/`.
 A new screen imports `useAdminAuth` (or a future hook) and never calls the API
 client directly.
-

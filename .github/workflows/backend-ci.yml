@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: backend
+  backends:
+    name: backends
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,18 +27,10 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install dependencies
-        working-directory: backend
-        run: npm install --no-audit --no-fund
+      - name: Student backend checks
+        working-directory: student-backend
+        run: npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build
 
-      - name: Typecheck
-        working-directory: backend
-        run: npm run typecheck
-
-      - name: Test
-        working-directory: backend
-        run: npm test
-
-      - name: Build
-        working-directory: backend
-        run: npm run build
+      - name: Admin backend checks
+        working-directory: admin-backend
+        run: npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build

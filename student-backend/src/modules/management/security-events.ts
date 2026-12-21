@@ -1,0 +1,40 @@
+import type { FastifyInstance } from "fastify";
+import type { DbService } from "../../db/db.service";
+import { newId } from "../../common/ids";
+import type { AuthedRequest } from "../auth/jwt.guard";
+import { verifyAccessToken } from "../auth/jwt";
+
+/** Persist only route identifiers and outcomes. Never record credentials, tokens or request bodies. */
+export function registerSecurityEvents(server: FastifyInstance, db: DbService) {
+  server.addHook("onSend", async (request, reply, payload) => {
+    const route = request.routeOptions.url ?? "";
+    if (reply.statusCode < 400 && /\/auth\/(login|signup)$/.test(route) && typeof payload === "string") {
+      try {
+        const data = JSON.parse(payload) as { accessToken?: string };
+        if (data.accessToken) (request as AuthedRequest).user = verifyAccessToken(data.accessToken);
+      } catch {
+        // Non-token responses cannot identify an authenticated actor.
+      }
+    }
+    return payload;
+  });
+  server.addHook("onResponse", async (request, reply) => {
+    const route = request.routeOptions.url;
+    if (!route?.startsWith("/api/")) return;
+    const mutation = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
+    if (!mutation && reply.statusCode < 400) return;
+    const actor = (request as AuthedRequest).user;
+    const id = (request.params as { id?: string } | undefined)?.id;
+    const resource = id ? `${route} [${String(id).slice(0, 100)}]` : route;
+    try {
+      await db.query(`INSERT INTO security_events
+        (id,actor_id,actor_role,action,resource,outcome,status_code)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [newId(), actor?.sub ?? null, actor?.role ?? null,
+        `${request.method} ${route}`, resource,
+        reply.statusCode < 400 ? "success" : "failure", reply.statusCode]);
+    } catch {
+      request.log.error("Unable to persist security event");
+    }
+  });
+}

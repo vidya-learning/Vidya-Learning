@@ -18,7 +18,7 @@ services:
 
   migrate:
     build:
-      context: ./backend
+      context: ./student-backend
       dockerfile: Dockerfile.migrate
     environment: &backend-env
       DB_HOST: postgres
@@ -35,7 +35,7 @@ services:
 
   seed:
     build:
-      context: ./backend
+      context: ./student-backend
       dockerfile: Dockerfile.migrate
     environment: *backend-env
     depends_on:
@@ -46,14 +46,12 @@ services:
 
   student-api:
     build:
-      context: ./backend
-      dockerfile: Dockerfile.student
+      context: ./student-backend
+      dockerfile: Dockerfile
     environment:
       <<: *backend-env
       STUDENT_API_PORT: 4000
-      ADMIN_API_PORT: 4100
       STUDENT_GRPC_PORT: 50051
-      ADMIN_GRPC_PORT: 50052
       ADMIN_GRPC_URL: admin-api:50052
     ports:
       - "4000:4000"
@@ -66,15 +64,13 @@ services:
 
   admin-api:
     build:
-      context: ./backend
-      dockerfile: Dockerfile.admin
+      context: ./admin-backend
+      dockerfile: Dockerfile
     environment:
       <<: *backend-env
-      STUDENT_GRPC_URL: student-api:50051
       ADMIN_API_PORT: 4100
-      STUDENT_API_PORT: 4000
-      STUDENT_GRPC_PORT: 50051
       ADMIN_GRPC_PORT: 50052
+      STUDENT_GRPC_URL: student-api:50051
     ports:
       - "4100:4100"
     expose:
@@ -93,7 +89,6 @@ services:
       - "5174:80"
     depends_on:
       - student-api
-    restart: unless-stopped
 
   student-mobile:
     build:
@@ -105,7 +100,6 @@ services:
       - "8081:8081"
     depends_on:
       - student-api
-    restart: unless-stopped
 
   admin-mobile:
     build:
@@ -117,7 +111,6 @@ services:
       - "8083:8083"
     depends_on:
       - admin-api
-    restart: unless-stopped
 
 volumes:
   vidya-postgres-data:
