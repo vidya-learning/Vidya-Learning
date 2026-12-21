@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backends:
-    name: backends
+  backend:
+    name: backend
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
