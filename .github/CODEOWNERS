@@ -24,3 +24,7 @@
 /admin-backend/package.json @23f3001167
 /admin-backend/package-lock.json @23f3001167
 /admin-backend/db/package.json @23f3001167
+
+# Docker and deployment configuration
+/docker-compose.yml @23f3001167
+/Makefile @23f3001167
