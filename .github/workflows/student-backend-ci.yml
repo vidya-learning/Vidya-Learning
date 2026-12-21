@@ -1,0 +1,50 @@
+name: Student Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  student-backend:
+    name: student-backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: student-backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: student-backend
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependency audit
+        working-directory: student-backend
+        run: npm audit --audit-level=high
+
+      - name: Typecheck
+        working-directory: student-backend
+        run: npm run typecheck
+
+      - name: Test
+        working-directory: student-backend
+        run: npm test
+
+      - name: Build
+        working-directory: student-backend
+        run: npm run build
