@@ -19,5 +19,7 @@
 
 - [ ] `.env` files, secrets, and `node_modules/` are not included
 - [ ] Relevant typecheck/lint/test/build commands pass locally
+- [ ] Docker Compose config/build and health checks pass when backend or deployment files change
 - [ ] Migration is idempotent (if schema changed)
 - [ ] `.env.example` / docs updated (if configuration changed)
+- [ ] CI checks are green or the failing check is explained below

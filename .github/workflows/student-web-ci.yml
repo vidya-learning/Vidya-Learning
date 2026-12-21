@@ -26,10 +26,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: student-web/package-lock.json
 
       - name: Install dependencies
         working-directory: student-web
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependency audit
+        working-directory: student-web
+        run: npm audit --audit-level=high
 
       - name: Lint
         working-directory: student-web

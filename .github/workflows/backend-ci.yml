@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backends:
-    name: backends
+  backend:
+    name: backend
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,11 +26,47 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            student-backend/package-lock.json
+            admin-backend/package-lock.json
 
-      - name: Student backend checks
+      - name: Install student backend dependencies
         working-directory: student-backend
-        run: npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build
+        run: npm ci --no-audit --no-fund
 
-      - name: Admin backend checks
+      - name: Student backend audit
+        working-directory: student-backend
+        run: npm audit --audit-level=high
+
+      - name: Student backend typecheck
+        working-directory: student-backend
+        run: npm run typecheck
+
+      - name: Student backend tests
+        working-directory: student-backend
+        run: npm test
+
+      - name: Student backend build
+        working-directory: student-backend
+        run: npm run build
+
+      - name: Install admin backend dependencies
         working-directory: admin-backend
-        run: npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build
+        run: npm ci --no-audit --no-fund
+
+      - name: Admin backend audit
+        working-directory: admin-backend
+        run: npm audit --audit-level=high
+
+      - name: Admin backend typecheck
+        working-directory: admin-backend
+        run: npm run typecheck
+
+      - name: Admin backend tests
+        working-directory: admin-backend
+        run: npm test
+
+      - name: Admin backend build
+        working-directory: admin-backend
+        run: npm run build
