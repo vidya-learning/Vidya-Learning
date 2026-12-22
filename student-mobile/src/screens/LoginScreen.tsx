@@ -13,12 +13,16 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import Colors from '../constants/colors';
 import { useAuth } from '../hooks/useAuth';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../types/navigation';
 
 export const LoginScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { login } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const passwordInputRef = useRef<TextInputInstance | null>(null);
 
   const [email, setEmail] = useState('');
@@ -28,7 +32,6 @@ export const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [forgotPasswordNotice, setForgotPasswordNotice] = useState<string | null>(null);
 
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -71,7 +74,6 @@ export const LoginScreen: React.FC = () => {
     setErrorMessage(null);
     setEmailError(null);
     setPasswordError(null);
-    setForgotPasswordNotice(null);
     setLoading(true);
 
     try {
@@ -85,11 +87,6 @@ export const LoginScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleForgotPassword = () => {
-    const copy = 'Please contact the administrator to reset your password.';
-    setForgotPasswordNotice(copy);
   };
 
   return (
@@ -147,16 +144,6 @@ export const LoginScreen: React.FC = () => {
               <View className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 flex-row items-center gap-2.5">
                 <MaterialIcons name="error-outline" size={20} color="#DC2626" />
                 <Text className="font-manrope-medium text-xs text-red-700 flex-1">{errorMessage}</Text>
-              </View>
-            )}
-
-            {/* Forgot Password Notice Alert */}
-            {forgotPasswordNotice && (
-              <View className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex-row items-center gap-2.5">
-                <MaterialIcons name="info-outline" size={20} color="#D97706" />
-                <Text className="font-manrope-medium text-xs text-amber-800 flex-1">
-                  {forgotPasswordNotice}
-                </Text>
               </View>
             )}
 
@@ -247,7 +234,7 @@ export const LoginScreen: React.FC = () => {
             {/* Forgot Password Link */}
             <View className="items-end mb-5">
               <TouchableOpacity
-                onPress={handleForgotPassword}
+                onPress={() => navigation.navigate('ForgotPassword')}
                 activeOpacity={0.7}
                 delayPressIn={Platform.OS === 'web' ? undefined : 0}
               >
@@ -274,7 +261,7 @@ export const LoginScreen: React.FC = () => {
           {/* Account Provisioning Footer Note */}
           <View className="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200">
             <Text className="font-manrope-medium text-[11px] text-textSecondary text-center leading-4">
-              Student accounts are issued by the school administration. To reset your password, please contact the administrator.
+              Student accounts are issued by the school administration. You can recover your password using the email linked to your account.
             </Text>
           </View>
         </View>

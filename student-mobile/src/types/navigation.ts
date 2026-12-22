@@ -12,6 +12,7 @@ export type MainTabRouteName = 'HomeTab' | 'LearnTab' | 'ProfileTab';
 export type RootStackParamList = {
   Loading?: undefined;
   Login?: undefined;
+  ForgotPassword?: undefined;
   Main:
     | {
         screen?: string;
