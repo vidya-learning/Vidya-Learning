@@ -39,6 +39,9 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
+  "overrides": {
+    "plist": "^5.2.2"
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
