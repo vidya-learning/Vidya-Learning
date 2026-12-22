@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { translate } from '../../i18n';
 
 interface OfflineBannerProps {
   onRetry?: () => void;
@@ -29,7 +30,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({ onRetry }) => {
       accessibilityLiveRegion="assertive"
     >
       <Text className="font-manrope-bold text-[11px] text-[#8a5a15] flex-1">
-        You&apos;re offline · Showing saved data
+        {translate('en', 'offline')}
       </Text>
       {onRetry ? (
         <Pressable
@@ -39,7 +40,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({ onRetry }) => {
           hitSlop={8}
         >
           <Text className="font-manrope-extrabold text-[11px] text-[#8a5a15]">
-            Retry
+            {translate('en', 'retry')}
           </Text>
         </Pressable>
       ) : null}

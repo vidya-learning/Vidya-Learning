@@ -41,6 +41,10 @@ jobs:
         working-directory: admin-backend
         run: npm run typecheck
 
+      - name: Validate database migrations
+        working-directory: admin-backend
+        run: npm run db:check
+
       - name: Test
         working-directory: admin-backend
         run: npm test

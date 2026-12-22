@@ -22,6 +22,10 @@ import {
   type LoginBody,
   type RefreshBody,
   type ResetPasswordBody,
+  privacyConsentBodySchema,
+  type PrivacyConsentBody,
+  verifyEmailBodySchema,
+  type VerifyEmailBody,
 } from "./dto/auth.schemas";
 
 /**
@@ -114,5 +118,23 @@ export class AuthController {
   })
   me(@Req() req: AuthedRequest) {
     return this.auth.me(req.user!.sub);
+  }
+
+  @Post("verify-email")
+  @HttpCode(200)
+  @ApiZodBody(verifyEmailBodySchema)
+  verifyEmail(@Body(new ZodValidationPipe(verifyEmailBodySchema)) body: VerifyEmailBody) {
+    return this.auth.verifyEmail(body);
+  }
+
+  @Post("privacy-consent")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiZodBody(privacyConsentBodySchema)
+  recordPrivacyConsent(
+    @Req() req: AuthedRequest,
+    @Body(new ZodValidationPipe(privacyConsentBodySchema)) body: PrivacyConsentBody
+  ) {
+    return this.auth.recordPrivacyConsent(req.user!.sub, body.version);
   }
 }
