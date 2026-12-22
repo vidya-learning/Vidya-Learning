@@ -15,9 +15,13 @@ import { AuthService } from "./auth.service";
 import { JwtAuthGuard, type AuthedRequest } from "./jwt.guard";
 import {
   loginBodySchema,
+  forgotPasswordBodySchema,
   refreshBodySchema,
+  resetPasswordBodySchema,
+  type ForgotPasswordBody,
   type LoginBody,
   type RefreshBody,
+  type ResetPasswordBody,
 } from "./dto/auth.schemas";
 
 /**
@@ -44,6 +48,36 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginBodySchema)) body: LoginBody
   ) {
     return this.auth.login(body);
+  }
+
+  @Post("forgot-password")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Send a student password reset code",
+    description:
+      "Sends a one-time code to the student email. The same response is returned " +
+      "whether or not the account exists.",
+  })
+  @ApiZodBody(forgotPasswordBodySchema)
+  forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordBodySchema))
+    body: ForgotPasswordBody
+  ) {
+    return this.auth.requestPasswordReset(body);
+  }
+
+  @Post("reset-password")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Reset a student password with an email code",
+    description: "Consumes a single-use code and revokes all existing sessions.",
+  })
+  @ApiZodBody(resetPasswordBodySchema)
+  resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordBodySchema))
+    body: ResetPasswordBody
+  ) {
+    return this.auth.resetPassword(body);
   }
 
   @Post("refresh")
