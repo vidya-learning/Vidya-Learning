@@ -13,3 +13,16 @@ export const refreshBodySchema = z.object({
 
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type RefreshBody = z.infer<typeof refreshBodySchema>;
+
+export const forgotPasswordBodySchema = z.object({
+  email: z.string().trim().email().max(255),
+});
+
+export const resetPasswordBodySchema = z.object({
+  email: z.string().trim().email().max(255),
+  otp: z.string().trim().regex(/^\d{6}$/, "Code must be 6 digits"),
+  newPassword: z.string().min(8).max(128),
+});
+
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>;
+export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;

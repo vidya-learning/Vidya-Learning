@@ -9,8 +9,7 @@ export type SendMailOpts = {
 };
 
 /**
- * Nodemailer mailer — currently unused by the student API (reserved for future notifications).
- * Student auth does not send OTP emails (no self-register / forgot-password).
+ * Nodemailer mailer for student authentication and future notifications.
  */
 @Injectable()
 export class MailerService {
