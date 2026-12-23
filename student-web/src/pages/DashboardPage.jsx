@@ -15,6 +15,7 @@ import {
 } from '../services/progressService';
 import { notificationService } from '../services/notificationService';
 import { LearningHub } from '../components/learning/LearningComponents';
+import { SiblingSwitcherModal } from '../components/layout/SiblingSwitcherModal';
 import {
   BookOpen,
   Bookmark,
@@ -31,13 +32,16 @@ import {
   ExternalLink,
   School,
   Tag,
+  Users,
+  Plus,
 } from 'lucide-react';
 import styles from './DashboardPage.css';
 
 export const DashboardPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, siblings, switchingSibling, switchSibling } = useAuth();
   const { profile } = useProfile();
+  const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const activeClassId = profile?.activeClassId || 'class-10';
   const [schoolClass, setSchoolClass] = useState(() => getClassById(activeClassId));
@@ -192,7 +196,41 @@ export const DashboardPage = () => {
               <span>Attendance</span>
             </button>
           </div>
+
+          <div className={styles.siblingBar}>
+            <span className={styles.siblingLabel}>
+              <Users size={14} />
+              <span>{siblings.length > 1 ? 'Switch Child:' : 'Family:'}</span>
+            </span>
+            {siblings.map((child) => (
+              <button
+                key={child.id}
+                type="button"
+                disabled={switchingSibling || child.isCurrent}
+                onClick={() => void switchSibling(child.id)}
+                className={`${styles.siblingChip} ${
+                  child.isCurrent ? styles.siblingChipActive : ''
+                }`}
+              >
+                {child.firstName || child.name.split(' ')[0]}
+                {child.grade ? ` · Cl ${child.grade}` : ''}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSwitcherOpen(true)}
+              className={styles.siblingAddChip}
+            >
+              <Plus size={13} />
+              <span>Add Child</span>
+            </button>
+          </div>
         </div>
+
+        <SiblingSwitcherModal
+          isOpen={switcherOpen}
+          onClose={() => setSwitcherOpen(false)}
+        />
 
         {/* Right Readiness Meter (Streak pod removed) */}
         <div className={styles.heroProgressPod}>

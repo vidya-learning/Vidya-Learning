@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   ScrollView,
@@ -12,16 +13,26 @@ import Colors from '../constants/colors';
 import { HeaderBar } from '../components/navigation';
 import { navigateTo } from '../navigation/navigateTo';
 import { StatCard } from '../components/home';
-import { HoverCard, CalloutCard, OfflineBanner, SkeletonCard } from '../components/common';
+import {
+  HoverCard,
+  CalloutCard,
+  OfflineBanner,
+  SkeletonCard,
+  SiblingSwitcherModal,
+} from '../components/common';
 import { getChapterById } from '../services/curriculumService';
 import { initializeNotificationsIfNeeded } from '../services/notificationService';
+import { useAuth } from '../hooks/useAuth';
 import { useLearningProgress } from '../hooks/useLearningProgress';
+import { showAlert } from '../utils/dialog';
 import { useAppSelector, selectEnrolledCurriculumStats } from '../store';
 import { RootStackParamList } from '../types/navigation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
 export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
+  const { siblings, switchingSibling, switchSibling } = useAuth();
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const { profile, bookmarks, loading, refreshData } = useLearningProgress();
 
   const {
@@ -76,6 +87,76 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             What would you like to learn today?
           </Text>
         </View>
+
+        {/* Sibling Switcher Bar */}
+        <View className="gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-manrope-bold text-[11px] text-textMuted uppercase tracking-wider">
+              {siblings.length > 1 ? `Children (${siblings.length})` : 'Parent Family Switcher'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setSwitcherOpen(true)}
+              accessibilityRole="button"
+              className="flex-row items-center gap-1"
+            >
+              <MaterialIcons name="swap-horiz" size={14} color={Colors.primary} />
+              <Text className="font-manrope-bold text-[11px] text-primary">
+                {siblings.length > 1 ? 'Manage' : 'Add Child'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View className="flex-row items-center gap-2">
+              {siblings.map((child) => {
+                const firstName = child.firstName || child.name.split(' ')[0] || 'Child';
+                const gradeLabel = child.grade ? `Cl ${child.grade}` : null;
+                return (
+                  <TouchableOpacity
+                    key={child.id}
+                    disabled={switchingSibling || child.isCurrent}
+                    onPress={() => {
+                      void switchSibling(child.id).catch((err) =>
+                        showAlert(
+                          'Switch Child',
+                          err instanceof Error ? err.message : 'Could not switch child.'
+                        )
+                      );
+                    }}
+                    activeOpacity={0.85}
+                    className={`flex-row items-center gap-2 px-3.5 py-2 rounded-full border ${
+                      child.isCurrent
+                        ? 'bg-primary border-primary'
+                        : 'bg-white border-border'
+                    }`}
+                  >
+                    <Text
+                      className={`font-manrope-bold text-xs ${
+                        child.isCurrent ? 'text-white' : 'text-textPrimary'
+                      }`}
+                    >
+                      {firstName}
+                      {gradeLabel ? ` · ${gradeLabel}` : ''}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <TouchableOpacity
+                onPress={() => setSwitcherOpen(true)}
+                activeOpacity={0.85}
+                className="flex-row items-center gap-1 px-3 py-2 rounded-full border border-dashed border-primary bg-palePeach/50"
+              >
+                <MaterialIcons name="add" size={14} color={Colors.primary} />
+                <Text className="font-manrope-bold text-xs text-primary">Add Child</Text>
+              </TouchableOpacity>
+
+              {switchingSibling ? <ActivityIndicator size="small" color={Colors.primary} /> : null}
+            </View>
+          </ScrollView>
+        </View>
+
+        <SiblingSwitcherModal visible={switcherOpen} onClose={() => setSwitcherOpen(false)} />
 
         {loading ? (
           <View className="gap-3" accessibilityLabel="Loading dashboard">

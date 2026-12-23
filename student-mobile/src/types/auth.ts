@@ -47,6 +47,45 @@ export interface MeResponse {
   isOnboarded: boolean;
 }
 
+export interface SiblingProfile {
+  id: string;
+  email: string;
+  name: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  grade?: string | null;
+  section?: string | null;
+  className?: string | null;
+  schoolName?: string | null;
+  avatarUrl?: string | null;
+  isOnboarded: boolean;
+  isCurrent: boolean;
+}
+
+export interface SiblingsResponse {
+  activeStudentId: string;
+  parentPhone: string | null;
+  siblings: SiblingProfile[];
+}
+
+export interface LinkSiblingRequest {
+  email: string;
+  password: string;
+}
+
+export interface SwitchSiblingRequest {
+  studentId: string;
+  refreshToken?: string;
+}
+
+export interface SwitchSiblingResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUser;
+  isOnboarded: boolean;
+  siblings: SiblingProfile[];
+}
+
 export interface ErrorResponse {
   error: string;
   message?: string;

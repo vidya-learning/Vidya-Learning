@@ -14,11 +14,15 @@ import {
   ChevronDown,
   Menu,
   X,
+  Users,
+  UserPlus,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useProfile } from '../../hooks/useProfile';
 import { notificationService } from '../../services/notificationService';
 import { resolveAvatarUrl } from '../../utils/avatar';
+import { SiblingSwitcherModal } from './SiblingSwitcherModal';
 import styles from './Header.css';
 
 const navItems = [
@@ -33,10 +37,11 @@ const navItems = [
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { logout, user } = useAuth();
+  const { logout, user, siblings, switchingSibling, switchSibling } = useAuth();
   const { profile } = useProfile();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -158,6 +163,47 @@ export const Header = () => {
           {/* Profile Flyout Dropdown */}
           {menuOpen && (
             <div className={styles.dropdownMenu}>
+              {siblings.length > 0 && (
+                <>
+                  <div className={styles.menuSectionLabel}>
+                    <Users size={13} />
+                    <span>Switch Child</span>
+                  </div>
+                  {siblings.map((child) => (
+                    <button
+                      key={child.id}
+                      type="button"
+                      disabled={switchingSibling || child.isCurrent}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void switchSibling(child.id);
+                      }}
+                      className={`${styles.menuItem} ${
+                        child.isCurrent ? styles.menuItemActiveChild : ''
+                      }`}
+                    >
+                      <span className={styles.childItemText}>
+                        {child.firstName || child.name.split(' ')[0]}
+                        {child.grade ? ` (Cl ${child.grade})` : ''}
+                      </span>
+                      {child.isCurrent ? <Check size={14} /> : null}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSwitcherOpen(true);
+                    }}
+                    className={styles.menuItem}
+                  >
+                    <UserPlus size={15} />
+                    <span>Add / Manage Child</span>
+                  </button>
+                  <div className={styles.menuDivider} />
+                </>
+              )}
+
               <Link
                 to="/profile"
                 onClick={() => setMenuOpen(false)}
@@ -222,6 +268,11 @@ export const Header = () => {
           })}
         </div>
       )}
+
+      <SiblingSwitcherModal
+        isOpen={switcherOpen}
+        onClose={() => setSwitcherOpen(false)}
+      />
     </header>
   );
 };

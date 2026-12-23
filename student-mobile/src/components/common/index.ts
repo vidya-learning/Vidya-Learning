@@ -6,3 +6,4 @@ export * from './StateView';
 export * from './SkeletonCard';
 export * from './Snackbar';
 export * from './OfflineBanner';
+export * from './SiblingSwitcherModal';

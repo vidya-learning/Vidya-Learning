@@ -1,9 +1,13 @@
 import type {
+  LinkSiblingRequest,
   LoginRequest,
   LoginResponse,
   LogoutResponse,
   MeResponse,
   RefreshResponse,
+  SiblingsResponse,
+  SwitchSiblingRequest,
+  SwitchSiblingResponse,
 } from "../../types/auth";
 import { ApiClient } from "../client";
 
@@ -32,5 +36,23 @@ export class AuthApi {
 
   me() {
     return this.client.get<MeResponse>("/api/v1/auth/me");
+  }
+
+  siblings() {
+    return this.client.get<SiblingsResponse>("/api/v1/auth/siblings");
+  }
+
+  linkSibling(body: LinkSiblingRequest) {
+    return this.client.post<SwitchSiblingResponse>("/api/v1/auth/link-sibling", body);
+  }
+
+  switchSibling(body: SwitchSiblingRequest) {
+    return this.client.post<SwitchSiblingResponse>("/api/v1/auth/switch-sibling", body);
+  }
+
+  unlinkSibling(studentId: string) {
+    return this.client.delete<SiblingsResponse>(
+      `/api/v1/auth/siblings/${encodeURIComponent(studentId)}`
+    );
   }
 }

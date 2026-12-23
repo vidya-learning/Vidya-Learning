@@ -302,6 +302,25 @@ export const authApi = {
       // ignore logout errors
     }
   },
+  siblings: async () => {
+    const res = await axiosInstance.get('/api/v1/auth/siblings');
+    return res.data;
+  },
+  linkSibling: async (email: string, password: string) => {
+    const res = await axiosInstance.post('/api/v1/auth/link-sibling', { email, password });
+    return res.data;
+  },
+  switchSibling: async (studentId: string, refreshToken?: string) => {
+    const res = await axiosInstance.post('/api/v1/auth/switch-sibling', {
+      studentId,
+      ...(refreshToken ? { refreshToken } : {}),
+    });
+    return res.data;
+  },
+  unlinkSibling: async (studentId: string) => {
+    const res = await axiosInstance.delete(`/api/v1/auth/siblings/${encodeURIComponent(studentId)}`);
+    return res.data;
+  },
 };
 
 export const studentsApi = {
