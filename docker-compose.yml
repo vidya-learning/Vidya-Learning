@@ -1,3 +1,10 @@
+x-smtp: &smtp
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: "${SMTP_FROM:-Vidya <noreply@vidya.local>}"
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -49,7 +56,7 @@ services:
       context: ./student-backend
       dockerfile: Dockerfile
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *smtp]
       STUDENT_API_PORT: 4000
       STUDENT_GRPC_PORT: 50051
       ADMIN_GRPC_URL: admin-api:50052
@@ -67,7 +74,7 @@ services:
       context: ./admin-backend
       dockerfile: Dockerfile
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *smtp]
       ADMIN_API_PORT: 4100
       ADMIN_GRPC_PORT: 50052
       STUDENT_GRPC_URL: student-api:50051
