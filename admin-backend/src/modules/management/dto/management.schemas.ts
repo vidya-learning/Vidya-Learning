@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 
 const id = z.string().trim().min(1).max(100);
 export const accountQuerySchema = z.object({
@@ -22,11 +22,6 @@ export const resetPasswordSchema = z.object({
 export const assignmentSchema = z.object({
   teacherId: id, classId: id, subjectId: id, schoolId: id.optional(),
 }).strict();
-export const settingsSchema = z.object({ organisationSignupEnabled: z.boolean() }).strict();
-export const eventQuerySchema = z.object({
-  outcome: z.enum(["success", "failure"]).optional(),
-  page: z.coerce.number().int().min(1).max(100000).default(1),
-});
 export const updateSchoolSchema = z.object({
   name: z.string().trim().min(2).max(120),
   udiseCode: z.string().trim().min(2).max(50),

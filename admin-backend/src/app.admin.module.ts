@@ -14,14 +14,13 @@ import { ManagementModule } from "./modules/management/management.module";
 import { AdminProgressModule } from "./modules/progress/admin-progress.module";
 import { StaffResultsModule } from "./modules/results/staff-results.module";
 import { FacultyStudyMaterialsModule } from "./modules/study-materials/faculty-study-materials.module";
-import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
 
 loadRootEnv();
 
 /**
  * Composition root for the staff/admin API (`main.admin.ts`).
  *
- * Hosts principal, faculty and super-admin routes, management/audit endpoints,
+ * Hosts principal and faculty routes, school management and audit endpoints,
  * and the internal gRPC ContentService consumed by the student API. Student
  * controllers are not loaded into this process at all.
  */
@@ -35,7 +34,6 @@ loadRootEnv();
     MailerModule,
     AccessModule,
     AdminModule,
-    SuperAdminModule,
     ManagementModule,
     HealthModule,
     StaffLearningModule,

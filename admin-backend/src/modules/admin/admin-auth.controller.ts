@@ -56,7 +56,7 @@ export class AdminAuthController {
   @ApiOperation({
     summary: "Admin login (email/password)",
     description:
-      "`ADMIN`, `SUPER_ADMIN` and `TEACHER` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
+      "`ADMIN` and `TEACHER` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
   })
   @ApiZodBody(adminLoginBodySchema)
   login(

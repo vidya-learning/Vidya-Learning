@@ -39,8 +39,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");
 -- AlterTable
 ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "department" TEXT;
 
--- === 20261016120000_add_super_admin_role ===
--- AlterEnum: add SUPER_ADMIN to UserRole (idempotent)
 DO $$ BEGIN
   ALTER TYPE "UserRole" ADD VALUE IF NOT EXISTS 'SUPER_ADMIN';
 EXCEPTION

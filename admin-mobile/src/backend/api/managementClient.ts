@@ -1,5 +1,4 @@
 import { api } from './apiClient';
-import { superAdminApi } from './superAdminClient';
 
 export type ManagedAccount = {
   id: string; name: string; email: string; role: 'STUDENT' | 'TEACHER';
@@ -21,13 +20,9 @@ export type SchoolProfile = {
   district: string; mandal: string | null; address: string | null; state: string | null;
   pincode: string | null; isActive: boolean; createdAt: string; updatedAt: string;
 };
-export type SecurityEvent = {
-  id: string; actor_id: string | null; actor_role: string | null; actorName: string | null;
-  action: string; resource: string; outcome: string; status_code: number; created_at: string;
-};
 const base = '/api/v1/management';
-export const managementClient = (platform: boolean) => {
-  const client = platform ? superAdminApi : api;
+export const managementClient = () => {
+  const client = api;
   return {
     dashboard: async () => (await api.get<{ students: number; faculty: number; classes: number }>(`${base}/dashboard`)).data,
     school: async () => (await api.get<SchoolProfile>(`${base}/school`)).data,
@@ -57,9 +52,5 @@ export const managementClient = (platform: boolean) => {
     updateSubject: async (id: string, input: { name?: string; description?: string }) =>
       client.patch(`${base}/curriculum/subjects/${encodeURIComponent(id)}`, input),
     deleteSubject: async (id: string) => client.delete(`${base}/curriculum/subjects/${encodeURIComponent(id)}`),
-    settings: async () => (await client.get<{ organisationSignupEnabled: boolean }>(`${base}/settings`)).data,
-    saveSettings: async (organisationSignupEnabled: boolean) => client.patch(`${base}/settings`, { organisationSignupEnabled }),
-    events: async (page: number, outcome?: string) =>
-      (await client.get<{ items: SecurityEvent[]; total: number }>(`${base}/events`, { params: { page, outcome } })).data,
-  };
+    };
 };

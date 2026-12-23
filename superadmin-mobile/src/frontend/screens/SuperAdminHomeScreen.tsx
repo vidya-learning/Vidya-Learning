@@ -16,9 +16,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SuperAdminHome'>;
 const PLATFORM_ACTIONS: { icon: IconName; label: string; caption: string; route?: keyof RootStackParamList; mode?: 'accounts' | 'settings' | 'events' }[] = [
   { icon: 'add-business', label: 'Create Organisation', caption: 'Provision a school + principal', route: 'SuperAdminCreateOrganisation' },
   { icon: 'business', label: 'Organisations', caption: 'Search, modify, deactivate schools', route: 'SuperAdminOrganisations' },
-  { icon: 'settings', label: 'App Settings', caption: 'Platform configuration', route: 'Management', mode: 'settings' },
-  { icon: 'security', label: 'Security Events', caption: 'Authentication & API outcomes', route: 'Management', mode: 'events' },
-  { icon: 'manage-accounts', label: 'Accounts', caption: 'Filter by organisation & manage', route: 'Management', mode: 'accounts' },
+  { icon: 'settings', label: 'App Settings', caption: 'Platform configuration', route: 'PlatformManagement', mode: 'settings' },
+  { icon: 'security', label: 'Security Events', caption: 'Authentication & API outcomes', route: 'PlatformManagement', mode: 'events' },
+  { icon: 'manage-accounts', label: 'Accounts', caption: 'Filter by organisation & manage', route: 'PlatformManagement', mode: 'accounts' },
   { icon: 'campaign', label: 'Platform Notices', caption: 'Broadcast to organisations' },
 ];
 
@@ -118,7 +118,7 @@ export const SuperAdminHomeScreen: React.FC<Props> = ({ navigation }) => {
               accessibilityRole="button"
               onPress={() => {
                 setNotice(null);
-                if (action.route === 'Management') navigation.navigate('Management', { mode: action.mode });
+                if (action.route === 'PlatformManagement') navigation.navigate('PlatformManagement', { mode: action.mode });
                 else if (action.route) navigation.navigate(action.route as never);
                 else setNotice(`${action.label} arrives in the next milestone.`);
               }}

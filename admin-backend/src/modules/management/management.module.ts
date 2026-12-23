@@ -4,8 +4,7 @@ import { ManagementController } from "./management.controller";
 import { ManagementService } from "./management.service";
 
 /**
- * Staff/principal management surface (accounts, assignments, settings,
- * security events). Imported only by the admin API and the legacy combined app.
+ * School staff management surface (accounts, assignments and school profile).
  */
 @Module({
   imports: [AccessModule],

@@ -91,7 +91,6 @@ describe('super admin session', () => {
     expect(JSON.parse(storage.get(SUPER_ADMIN_USER_KEY)!)).toMatchObject({
       role: 'SUPER_ADMIN',
     });
-    expect(store.getState().adminAuth.isAuthenticated).toBe(false);
   });
 
   it('restores an existing super admin session from storage', async () => {

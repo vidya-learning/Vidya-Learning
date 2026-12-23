@@ -2,12 +2,10 @@ import { configureStore } from '@reduxjs/toolkit';
 import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
 import { setOnAuthCleared, setOnTokensRefreshed } from '../api/apiClient';
 import adminAuthReducer, { forceAdminLogout, updateAdminTokens } from './slices/adminAuthSlice';
-import superAdminAuthReducer from './slices/superAdminAuthSlice';
 
 export const store = configureStore({
   reducer: {
     adminAuth: adminAuthReducer,
-    superAdminAuth: superAdminAuthReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({ serializableCheck: false }),

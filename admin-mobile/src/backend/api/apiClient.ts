@@ -51,7 +51,7 @@ const isLanHost = (host: string): boolean => {
   return false;
 };
 
-const platformOS = (): string => {
+const runtimeOS = (): string => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const rn = require('react-native');
@@ -84,7 +84,7 @@ const expoDevHost = (): string | null => {
 export const getApiBaseUrl = (): string => {
   const port = 4100;
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-  const os = platformOS();
+  const os = runtimeOS();
   const isWeb = os === 'web';
   const isNative = os === 'ios' || os === 'android';
 

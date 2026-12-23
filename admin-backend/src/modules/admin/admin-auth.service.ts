@@ -67,7 +67,7 @@ const generateSchoolCode = (): string =>
  * - login / refresh / logout / me
  *
  * Tokens are the same JWT access + rotating refresh pair used by students,
- * but the token role is ADMIN (or SUPER_ADMIN for provisioned accounts).
+ * and the token role is ADMIN.
  */
 @Injectable()
 export class AdminAuthService {

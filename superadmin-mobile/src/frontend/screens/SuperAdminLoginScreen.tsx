@@ -104,7 +104,7 @@ export const SuperAdminLoginScreen: React.FC<Props> = ({ navigation }) => {
         <View className="w-full max-w-sm self-center my-auto">
           <View className="self-start mb-3">
             <BackButton
-              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'))}
+              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('SuperAdminLogin'))}
               accessibilityLabel="Back to organisation sign in"
             />
           </View>
@@ -210,7 +210,7 @@ export const SuperAdminLoginScreen: React.FC<Props> = ({ navigation }) => {
                 School admin or faculty?
               </Text>
               <TouchableOpacity
-                onPress={() => navigation.navigate('Login')}
+                onPress={() => navigation.navigate('SuperAdminLogin')}
                 activeOpacity={0.7}
                 className="ml-1"
               >

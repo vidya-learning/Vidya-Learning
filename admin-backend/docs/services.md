@@ -20,7 +20,7 @@ for local/backward compatibility and runs both gRPC servers in one process.
 Student API (AppStudentModule)             Admin API (AppAdminModule)
 ─────────────────────────────              ────────────────────────────
 AuthModule (student auth)                  AdminModule (staff auth, admin onboarding)
-StudentsModule                             SuperAdminModule (organisations)
+StudentsModule
 SchoolsModule                              ManagementModule (accounts, assignments,
 CurriculumModule                              settings, security events, curriculum)
 NotificationsModule                        StaffLearningModule (faculty doubts/tasks)

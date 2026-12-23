@@ -10,7 +10,7 @@ import type { CreateStudentInput } from '../../backend/types/auth';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddAccount'>;
 
-const hasReservedKeyword = (v: string) => { const c = v.toLowerCase().replace(/[^a-z0-9]/g,''); return ['principal','admin','superadmin'].some(k => c.includes(k)); };
+const hasReservedKeyword = (v: string) => { const c = v.toLowerCase().replace(/[^a-z0-9]/g,''); return ['principal','admin'].some(k => c.includes(k)); };
 const normalizeUsername = (value: string) => value.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 31);
 
 export function AddAccountScreen({ route, navigation }: Props) {
@@ -59,7 +59,7 @@ export function AddAccountScreen({ route, navigation }: Props) {
     if (submitting.current || !allowed) return;
     setError(''); setSuccess('');
     if (!orgDomain) {
-      setError('This organisation does not have an organisation domain configured. Ask Super Admin to set it up.');
+      setError('This organisation does not have an organisation domain configured. Ask your platform administrator to set it up.');
       return;
     }
     if (name.trim().length < 2 || password.length < 8) {
@@ -69,7 +69,7 @@ export function AddAccountScreen({ route, navigation }: Props) {
       setError('Enter a valid username (letters/numbers, dot, underscore, hyphen).'); return;
     }
     if (hasReservedKeyword(effectiveUsername)) {
-      setError('This username is reserved (admin/principal/superadmin not allowed). Choose a different name.'); return;
+      setError('This username is reserved (admin/principal not allowed). Choose a different name.'); return;
     }
     if (!teacher && (!/^(6|7|8|9|10)$/.test(grade) || !/^[A-Z]$/i.test(section.trim()))) {
       setError('Choose grade 6-10 and a section letter A-Z.'); return;
@@ -99,7 +99,7 @@ export function AddAccountScreen({ route, navigation }: Props) {
         <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest">Account login (organisation domain)</Text>
         <Text className="font-manrope-bold text-xs text-primary mt-1">{emailPreview}</Text>
         <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
-          Username is the name before @. Do not use reserved names like admin/principal/superadmin.
+          Username is the name before @. Do not use reserved names like admin/principal.
         </Text>
       </View>
 
