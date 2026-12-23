@@ -15,7 +15,7 @@ Expo / React Native admin app for **Admins / Principals**. Shares the student ap
 
 ```bash
 npm install
-cp .env.example .env   # EXPO_PUBLIC_API_URL=http://localhost:4000
+cp .env.example .env   # EXPO_PUBLIC_API_URL=http://localhost:4100
 npm run web            # Expo web
 npm start              # Expo Go / dev build
 npm run typecheck

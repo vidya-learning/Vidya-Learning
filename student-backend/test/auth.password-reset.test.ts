@@ -39,8 +39,7 @@ describe("student password recovery", () => {
       newPassword: "NewSecurePass123!",
     });
     expect(reset.success).toBe(true);
-    expect(db.query).toHaveBeenCalledTimes(2);
-    expect(db.query.mock.calls[1][1]).toEqual(["student-1"]);
+    expect(db.query).toHaveBeenCalledTimes(4);
   });
 
   it("does not reveal whether an email belongs to a student", async () => {

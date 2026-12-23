@@ -21,6 +21,8 @@ import {
   type AdminLoginBody,
   type AdminRefreshBody,
   type AdminSignupBody,
+  adminVerifyEmailBodySchema,
+  type AdminVerifyEmailBody,
 } from "./dto/admin-auth.schemas";
 
 /**
@@ -86,6 +88,13 @@ export class AdminAuthController {
     @Body(new ZodValidationPipe(adminRefreshBodySchema)) body: AdminRefreshBody
   ) {
     return this.auth.logout(body.refreshToken);
+  }
+
+  @Post("verify-email")
+  @HttpCode(200)
+  @ApiZodBody(adminVerifyEmailBodySchema)
+  verifyEmail(@Body(new ZodValidationPipe(adminVerifyEmailBodySchema)) body: AdminVerifyEmailBody) {
+    return this.auth.verifyEmail(body);
   }
 
   @Get("me")

@@ -6,6 +6,7 @@ import { newId } from "../../common/ids";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { MailerService } from "../../mailer/mailer.service";
 import { refreshTokenTtlMs, signAccessToken } from "./jwt";
+import { isPasswordReused } from "../../common/password-policy";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -151,6 +152,13 @@ export class AuthService {
     newPassword: string;
   }) {
     const email = normalizeEmail(input.email);
+    const history = await this.db.query<{ passwordHash: string }>(
+      `SELECT "passwordHash" FROM "PasswordHistory" WHERE "userId"=(SELECT "id" FROM "User" WHERE "email"=$1) ORDER BY "createdAt" DESC LIMIT 5`,
+      [email]
+    );
+    if (await isPasswordReused(input.newPassword, (history.rows ?? []).map(row => row.passwordHash))) {
+      this.fail("Choose a password you have not used recently.", 400);
+    }
     const passwordHash = await bcrypt.hash(input.newPassword, 10);
     const claimed = await this.db.queryOne<{ id: string }>(
       `UPDATE "User"
@@ -173,6 +181,10 @@ export class AuthService {
       this.fail("Invalid or expired reset code", 400);
     }
 
+    await this.db.query(
+      `INSERT INTO "PasswordHistory" ("id","userId","passwordHash") VALUES ($1,$2,$3)`,
+      [newId(), claimed.id, passwordHash]
+    );
     await this.db.query(
       `UPDATE "RefreshToken"
           SET "revokedAt" = ${SQL_NOW_UTC}
@@ -244,5 +256,27 @@ export class AuthService {
       user: { id: user.id, email: user.email },
       isOnboarded: profile?.isOnboarded ?? false,
     };
+  }
+
+  async verifyEmail(input: { email: string; otp: string }) {
+    const email = normalizeEmail(input.email);
+    const verified = await this.db.queryOne<{ id: string }>(
+      `UPDATE "User" SET "emailVerifiedAt"=${SQL_NOW_UTC}, "emailOtpHash"=NULL,
+       "emailOtpExpiresAt"=NULL, "emailOtpPurpose"=NULL
+       WHERE "email"=$1 AND "role"='STUDENT' AND "emailOtpPurpose"='VERIFY_EMAIL'
+       AND "emailOtpHash"=$2 AND "emailOtpExpiresAt">${SQL_NOW_UTC} RETURNING "id"`,
+      [email, hashOtp(input.otp)]
+    );
+    if (!verified) this.fail("Invalid or expired verification code", 400);
+    return { success: true, message: "Email verified successfully." };
+  }
+
+  async recordPrivacyConsent(userId: string, version: string) {
+    await this.db.query(
+      `UPDATE "User" SET "privacyConsentAt"=${SQL_NOW_UTC}, "privacyConsentVersion"=$2,
+       "dataRetentionUntil"=(${SQL_NOW_UTC} + INTERVAL '7 years') WHERE "id"=$1`,
+      [userId, version]
+    );
+    return { success: true, version };
   }
 }

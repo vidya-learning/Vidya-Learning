@@ -14,6 +14,7 @@
                     "test":  "vitest run --passWithNoTests",
                     "typecheck":  "tsc -p tsconfig.json --noEmit \u0026\u0026 tsc -p db/tsconfig.json --noEmit",
                     "db:migrate":  "tsx db/migrations/migrate.ts",
+                    "db:check":  "tsx db/check-migrations.ts",
                     "db:seed":  "tsx db/seeds/seed.ts",
                     "db:psql":  "node scripts/db-psql.mjs",
                     "db:web":  "node scripts/db-web.mjs",
