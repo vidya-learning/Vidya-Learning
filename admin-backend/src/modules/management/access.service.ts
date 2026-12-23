@@ -9,21 +9,32 @@ export class AccessService {
 
   async session(payload: JwtPayload) {
     if (payload.sub === SUPER_ADMIN_SUBJECT && payload.role === "SUPER_ADMIN") return;
-    const user = await this.db.queryOne<{ role: string; isActive: boolean; tokenVersion: number }>(
-      `SELECT "role", "isActive", "tokenVersion" FROM "User" WHERE "id"=$1`, [payload.sub],
+    const user = await this.db.queryOne<{ role: string; isActive: boolean; tokenVersion: number; schoolActive: boolean | null }>(
+      `SELECT u."role", u."isActive", u."tokenVersion",
+              (SELECT s."isActive" FROM "AdminProfile" ap JOIN "School" s ON s.id=ap."schoolId" WHERE ap."userId"=u.id LIMIT 1) AS "schoolActive"
+         FROM "User" u WHERE u."id"=$1`, [payload.sub],
     );
     if (!user?.isActive || user.role !== payload.role || user.tokenVersion !== (payload.tokenVersion ?? 0)) {
       throw new UnauthorizedException({ error: "Session expired or account inactive" });
     }
+    if (user.schoolActive === false) {
+      throw new ForbiddenException({ error: "This organisation has been deactivated. Contact the platform administrator." });
+    }
   }
 
   async staff(userId: string) {
-    const row = await this.db.queryOne<{ role: string; schoolId: string | null }>(
-      `SELECT u."role", p."schoolId" FROM "User" u JOIN "AdminProfile" p ON p."userId"=u."id"
+    const row = await this.db.queryOne<{ role: string; schoolId: string | null; schoolActive: boolean | null }>(
+      `SELECT u."role", p."schoolId", s."isActive" AS "schoolActive"
+         FROM "User" u
+         JOIN "AdminProfile" p ON p."userId"=u."id"
+         JOIN "School" s ON s."id"=p."schoolId"
        WHERE u."id"=$1 AND u."isActive"`, [userId],
     );
     if (!row?.schoolId || !["ADMIN", "TEACHER"].includes(row.role)) {
       throw new ForbiddenException({ error: "A school-linked staff account is required" });
+    }
+    if (row.schoolActive === false) {
+      throw new ForbiddenException({ error: "This organisation has been deactivated. Contact the platform administrator." });
     }
     return { role: row.role, schoolId: row.schoolId };
   }

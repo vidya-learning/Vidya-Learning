@@ -10,6 +10,7 @@ import { isPasswordReused } from "../../common/password-policy";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+/** sha256 hex digest -- refresh tokens are only ever stored hashed. */
 export const hashRefreshToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 
@@ -28,8 +29,18 @@ type UserRow = {
   emailVerifiedAt: Date | null;
   isActive: boolean;
   tokenVersion: number;
+  schoolActive?: boolean | null;
 };
 
+const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion",
+  (SELECT s."isActive" FROM "StudentProfile" sp JOIN "School" s ON s.id=sp."schoolId" WHERE sp."userId"="User"."id" LIMIT 1) AS "schoolActive"`;
+
+/**
+ * Student auth service -- login, refresh (rotating), logout, session (`me`).
+ *
+ * Registration / OTP / forgot-password are intentionally NOT implemented:
+ * accounts are provisioned by the school.
+ */
 type SiblingRow = {
   id: string;
   email: string;
@@ -44,9 +55,6 @@ type SiblingRow = {
   isOnboarded: boolean;
   parentPhone: string | null;
 };
-
-const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion"`;
-
 
 @Injectable()
 export class AuthService {
@@ -85,6 +93,7 @@ export class AuthService {
       [email]
     );
     if (!user || user.role !== "STUDENT") {
+      // Same message for missing/non-student -- avoid account enumeration.
       this.fail("Invalid email or password", 401);
     }
 
@@ -95,6 +104,9 @@ export class AuthService {
 
     if (!user.emailVerifiedAt || user.isActive === false) {
       this.fail("Account not active. Contact your school.", 403);
+    }
+    if (user.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
     }
 
     const refreshToken = await this.issueRefreshToken(user.id);
@@ -204,7 +216,7 @@ export class AuthService {
 
   /**
    * Rotate a refresh token: the presented token is revoked atomically and a new
-   * access + refresh pair is issued. Revoked/expired/unknown tokens → 401.
+   * access + refresh pair is issued. Revoked/expired/unknown tokens -> 401.
    */
   async refresh(refreshToken: string) {
     const tokenHash = hashRefreshToken(refreshToken);
@@ -224,7 +236,7 @@ export class AuthService {
       `SELECT ${USER_COLUMNS} FROM "User" WHERE "id" = $1`,
       [claimed.userId]
     );
-    if (!user || user.role !== "STUDENT" || user.isActive === false) {
+    if (!user || user.role !== "STUDENT" || user.isActive === false || user.schoolActive === false) {
       this.fail("Invalid or expired refresh token", 401);
     }
 
@@ -343,6 +355,9 @@ export class AuthService {
     if (!target.emailVerifiedAt || target.isActive === false) {
       this.fail("Account not active. Contact your school.", 403);
     }
+    if (target.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
+    }
     if (target.id === currentUserId) {
       this.fail("This child is already signed in.", 400);
     }
@@ -444,6 +459,9 @@ export class AuthService {
     );
     if (!target || target.role !== "STUDENT" || !target.emailVerifiedAt || target.isActive === false) {
       this.fail("Child account is not active. Contact your school.", 403);
+    }
+    if (target.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
     }
 
     if (input.refreshToken && input.studentId !== currentUserId) {

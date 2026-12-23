@@ -76,9 +76,13 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   const [created, setCreated] = useState<CreateOrganisationResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [availability, setAvailability] = useState<{ available: boolean; reason?: string | null; orgDomain?: string; principalEmail?: string } | null>(null);
   const [shortNameEdited, setShortNameEdited] = useState(false);
   const suggestSeq = useRef(0);
+  const checkSeq = useRef(0);
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const set = (key: keyof FormState) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -86,18 +90,42 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
     setErrorMessage(null);
   };
 
-  // Recommend an available short name from the school name (checks DB). User can still edit it.
+  const runAvailabilityCheck = (candidate: string) => {
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+    const normalized = normalizeShortName(candidate);
+    if (normalized.length < 2) {
+      setAvailability(null);
+      return;
+    }
+    const seq = ++checkSeq.current;
+    checkTimer.current = setTimeout(async () => {
+      setChecking(true);
+      try {
+        const res = await superAdminOrgsApi.suggestShortName(form.schoolName.trim() || 'school', normalized);
+        if (seq !== checkSeq.current) return;
+        if (res.shortName === normalized) {
+          setAvailability({ available: res.available, reason: res.reason, orgDomain: res.orgDomain, principalEmail: res.principalEmail });
+        } else {
+          setAvailability({ available: false, reason: `Not available. Suggestion: ${res.orgDomain}`, orgDomain: `${normalized}.org`, principalEmail: `principal@${normalized}.org` });
+        }
+      } catch {
+        if (seq === checkSeq.current) setAvailability(null);
+      } finally {
+        if (seq === checkSeq.current) setChecking(false);
+      }
+    }, 350);
+  };
+
   const onSchoolNameChange = (value: string) => {
     set('schoolName')(value);
     if (shortNameEdited) return;
-
     if (suggestTimer.current) clearTimeout(suggestTimer.current);
     const name = value.trim();
     if (name.length < 2) {
       setForm((prev) => (prev.shortName ? { ...prev, shortName: '' } : prev));
+      setAvailability(null);
       return;
     }
-
     const seq = ++suggestSeq.current;
     suggestTimer.current = setTimeout(async () => {
       setSuggesting(true);
@@ -105,6 +133,9 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
         const res = await superAdminOrgsApi.suggestShortName(name);
         if (seq !== suggestSeq.current) return;
         setForm((prev) => (shortNameEdited ? prev : { ...prev, shortName: res.shortName }));
+        if (!shortNameEdited) {
+          setAvailability({ available: res.available, reason: res.reason, orgDomain: res.orgDomain, principalEmail: res.principalEmail });
+        }
       } catch {
         // ignore suggestion failure; user can type manually
       } finally {
@@ -114,19 +145,24 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
   };
 
   const onShortNameChange = (value: string) => {
+    const normalized = normalizeShortName(value);
     setShortNameEdited(true);
-    set('shortName')(normalizeShortName(value));
+    set('shortName')(normalized);
+    runAvailabilityCheck(normalized);
   };
 
   const shortName = normalizeShortName(form.shortName);
-  const principalEmailPreview = shortName ? `principal@${shortName}.org` : 'principal@<shortname>.org';
+  const orgDomainPreview = shortName ? `${shortName}.org` : '<name>.org';
+  const principalEmailPreview = shortName ? `principal@${shortName}.org` : 'principal@<name>.org';
 
   const validate = (): boolean => {
     const next: Partial<Record<keyof FormState, string>> = {};
     if (form.schoolName.trim().length < 2) next.schoolName = 'School name is required.';
-    if (!shortName) next.shortName = 'Short name is required.';
-    else if (shortName.length < 2 || shortName.length > 8 || !/^[a-z0-9]+$/.test(shortName)) {
-      next.shortName = 'Use 2-8 characters: letters and numbers only.';
+    if (!shortName) next.shortName = 'Organisation domain name is required.';
+    else if (shortName.length < 2 || shortName.length > 8 || !/^[a-z][a-z0-9]*$/.test(shortName)) {
+      next.shortName = 'Use 2-8 chars: letters/numbers, start with a letter.';
+    } else if (availability && availability.available === false && availability.orgDomain === `${shortName}.org`) {
+      next.shortName = availability.reason || 'This organisation domain is already taken.';
     }
     if (form.principalName.trim().length < 2) next.principalName = 'Principal name is required.';
     if (form.schoolCode.trim().length < 4) next.schoolCode = 'School code is required (min 4 chars).';
@@ -170,6 +206,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
       setCreated(res);
       setForm(initial);
       setShortNameEdited(false);
+      setAvailability(null);
     } catch (err) {
       setErrorMessage(getSuperAdminErrorMessage(err, 'Could not create organisation.'));
     } finally {
@@ -205,7 +242,7 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
           <View className="flex-row items-center gap-2">
             <MaterialIcons name="info-outline" size={16} color={Colors.primary} />
             <Text className="font-manrope-semibold text-[11px] text-textPrimary flex-1">
-              This creates the organisation and a principal login. Share the generated credentials with the organisation lead.
+              This creates the organisation and a principal login. The organisation domain is fixed after creation.
             </Text>
           </View>
         </View>
@@ -218,6 +255,9 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
             </View>
             <Text className="font-manrope-medium text-xs text-green-800 mb-2">
               {created.organisation.schoolName} ({created.organisation.orgCode}) • {created.organisation.board}
+            </Text>
+            <Text className="font-manrope-medium text-xs text-green-800 mb-2">
+              Organisation domain (fixed): {created.organisation.orgDomain}
             </Text>
             <View className="bg-white/80 rounded-xl border border-green-200 px-3 py-2">
               <Text className="font-manrope-semibold text-[10px] text-green-700 uppercase tracking-widest mb-1">
@@ -239,92 +279,140 @@ export const SuperAdminCreateOrganisationScreen: React.FC<Props> = ({ navigation
           </View>
         ) : null}
 
-        <Text className="font-manrope-bold text-sm text-textPrimary mb-3">Organisation details</Text>
-
-        <FormField label="Organisation / School Name" value={form.schoolName} onChangeText={onSchoolNameChange} placeholder="e.g. Zilla Parishad High School" icon="business" autoCapitalize="words" returnKeyType="next" error={errors.schoolName} onSubmitEditing={() => shortNameRef.current?.focus()} />
-
+        <Text className="font-manrope-bold text-xs text-textMuted uppercase tracking-widest mb-3">Organisation</Text>
         <FormField
-          label="School short name (for login ID)"
-          value={form.shortName}
-          onChangeText={onShortNameChange}
-          placeholder="e.g. zpghs (max 8 chars)"
-          icon="alternate-email"
-          autoCapitalize="none"
+          label="School name"
+          value={form.schoolName}
+          onChangeText={onSchoolNameChange}
+          placeholder="e.g. Zilla Parishad High School"
+          icon="domain"
+          error={errors.schoolName}
           returnKeyType="next"
-          error={errors.shortName}
-          inputRef={shortNameRef}
-          onSubmitEditing={() => principalRef.current?.focus()}
+          onSubmitEditing={() => shortNameRef.current?.focus()}
         />
-        <View className="rounded-xl border border-border bg-surfaceSoft px-3 py-2 -mt-2 mb-3">
-          <View className="flex-row items-center justify-between">
-            <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest">Principal login ID preview</Text>
-            {suggesting ? <ActivityIndicator size="small" color={Colors.primary} /> : null}
+
+        <View className="mb-4">
+          <FormField
+            label="Organisation domain name"
+            value={form.shortName}
+            onChangeText={onShortNameChange}
+            placeholder="e.g. zphs1234"
+            icon="alternate-email"
+            autoCapitalize="none"
+            error={errors.shortName}
+            returnKeyType="next"
+            onSubmitEditing={() => principalRef.current?.focus()}
+            inputRef={shortNameRef}
+          />
+          <View className="rounded-xl border border-border bg-surfaceSoft px-3 py-2 -mt-2">
+            <View className="flex-row items-center justify-between">
+              <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest">
+                Organisation domain (fixed after creation)
+              </Text>
+              {suggesting || checking ? <ActivityIndicator size="small" color={Colors.primary} /> : null}
+            </View>
+            <Text className="font-manrope-bold text-xs text-primary mt-1">{orgDomainPreview}</Text>
+            <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+              Principal login: {principalEmailPreview}
+            </Text>
+            {availability ? (
+              <Text className={`font-manrope-semibold text-[11px] mt-1 ${availability.available ? 'text-green-700' : 'text-red-700'}`}>
+                {availability.available ? 'Available' : (availability.reason || 'Not available')}
+              </Text>
+            ) : (
+              <Text className="font-manrope-medium text-[11px] text-textMuted mt-1">
+                Auto-suggested from school name initials + number. You can edit before creating.
+              </Text>
+            )}
           </View>
-          <Text className="font-manrope-bold text-sm text-textPrimary mt-1">{principalEmailPreview}</Text>
-          <Text className="font-manrope-medium text-[11px] text-textMuted mt-1">
-            You can edit only the short name (2-8 letters/numbers). We suggest an available one based on the school name.
-          </Text>
         </View>
 
-        <FormField label="Principal Name" value={form.principalName} onChangeText={set('principalName')} placeholder="Principal full name" icon="person-outline" autoCapitalize="words" returnKeyType="next" error={errors.principalName} inputRef={principalRef} onSubmitEditing={() => codeRef.current?.focus()} />
-        <FormField label="School Code" value={form.schoolCode} onChangeText={set('schoolCode')} placeholder="UDISE / school code" icon="badge" autoCapitalize="characters" returnKeyType="next" error={errors.schoolCode} inputRef={codeRef} onSubmitEditing={() => (form.board === 'OTHER' ? customBoardRef.current?.focus() : districtRef.current?.focus())} />
+        <FormField
+          label="Principal name"
+          value={form.principalName}
+          onChangeText={set('principalName')}
+          placeholder="Full name"
+          icon="person-outline"
+          error={errors.principalName}
+          returnKeyType="next"
+          onSubmitEditing={() => codeRef.current?.focus()}
+          inputRef={principalRef}
+        />
+        <FormField
+          label="School code"
+          value={form.schoolCode}
+          onChangeText={set('schoolCode')}
+          placeholder="Unique school code / UDISE"
+          icon="badge"
+          autoCapitalize="characters"
+          error={errors.schoolCode}
+          returnKeyType="next"
+          onSubmitEditing={() => districtRef.current?.focus()}
+          inputRef={codeRef}
+        />
 
-        <Text className="font-manrope-semibold text-xs text-textPrimary mb-2">Board / Affiliation</Text>
+        <Text className="font-manrope-semibold text-xs text-textPrimary mb-1.5">Board</Text>
         <View className="flex-row flex-wrap mb-2" style={{ gap: 8 }}>
-          {BOARD_OPTIONS.map((option) => {
-            const selected = form.board === option.value;
+          {BOARD_OPTIONS.map((opt) => {
+            const selected = form.board === opt.value;
             return (
               <TouchableOpacity
-                key={option.value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
+                key={opt.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
                 onPress={() => {
-                  setForm((prev) => ({ ...prev, board: option.value, customBoard: option.value === 'OTHER' ? prev.customBoard : '' }));
-                  setErrors((prev) => ({ ...prev, customBoard: undefined }));
+                  setForm((prev) => ({ ...prev, board: opt.value }));
+                  setErrors((prev) => ({ ...prev, board: undefined, customBoard: undefined }));
                 }}
                 className={`px-3 py-2 rounded-lg border ${selected ? 'bg-palePeach border-primary' : 'bg-white border-border'}`}
+                activeOpacity={0.85}
               >
                 <Text className={`font-manrope-semibold text-[11px] ${selected ? 'text-primary' : 'text-textSecondary'}`}>
-                  {option.label}
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
         {form.board === 'OTHER' ? (
-          <FormField label="Board name" value={form.customBoard} onChangeText={set('customBoard')} placeholder="Enter board / affiliation name" icon="school" autoCapitalize="words" returnKeyType="next" error={errors.customBoard} inputRef={customBoardRef} onSubmitEditing={() => districtRef.current?.focus()} />
+          <FormField
+            label="Board name"
+            value={form.customBoard}
+            onChangeText={set('customBoard')}
+            placeholder="Enter board name"
+            icon="school"
+            error={errors.customBoard}
+            returnKeyType="next"
+            onSubmitEditing={() => districtRef.current?.focus()}
+            inputRef={customBoardRef}
+          />
         ) : (
           <View className="mb-2" />
         )}
 
-        <Text className="font-manrope-bold text-sm text-textPrimary mb-3 mt-1">Address</Text>
-        <FormField label="District" value={form.district} onChangeText={set('district')} placeholder="District" icon="location-city" autoCapitalize="words" returnKeyType="next" error={errors.district} inputRef={districtRef} onSubmitEditing={() => stateRef.current?.focus()} />
-        <FormField label="State" value={form.state} onChangeText={set('state')} placeholder="State" icon="map" autoCapitalize="words" returnKeyType="next" error={errors.state} inputRef={stateRef} onSubmitEditing={() => mandalRef.current?.focus()} />
-        <FormField label="Mandal / Block" value={form.mandal} onChangeText={set('mandal')} placeholder="Mandal or block" icon="apartment" autoCapitalize="words" returnKeyType="next" error={errors.mandal} inputRef={mandalRef} onSubmitEditing={() => addressRef.current?.focus()} />
-        <FormField label="School Address" value={form.address} onChangeText={set('address')} placeholder="Street / area" icon="place" autoCapitalize="words" returnKeyType="next" error={errors.address} inputRef={addressRef} onSubmitEditing={() => pincodeRef.current?.focus()} />
-        <FormField label="Pincode" value={form.pincode} onChangeText={set('pincode')} placeholder="6-digit pincode" icon="pin-drop" keyboardType="number-pad" returnKeyType="next" error={errors.pincode} inputRef={pincodeRef} onSubmitEditing={() => emailRef.current?.focus()} />
-
-        <Text className="font-manrope-bold text-sm text-textPrimary mb-3 mt-1">Contact</Text>
-        <FormField label="Contact Email" value={form.contactEmail} onChangeText={set('contactEmail')} placeholder="school@example.com" icon="mail-outline" keyboardType="email-address" autoCapitalize="none" returnKeyType="next" error={errors.contactEmail} inputRef={emailRef} onSubmitEditing={() => phoneRef.current?.focus()} />
-        <FormField label="Contact Phone" value={form.contactPhone} onChangeText={set('contactPhone')} placeholder="Phone number" icon="phone" keyboardType="phone-pad" returnKeyType="done" error={errors.contactPhone} inputRef={phoneRef} onSubmitEditing={submit} />
+        <Text className="font-manrope-bold text-xs text-textMuted uppercase tracking-widest mb-3 mt-2">Location & Contact</Text>
+        <FormField label="District" value={form.district} onChangeText={set('district')} placeholder="District" icon="location-city" error={errors.district} returnKeyType="next" onSubmitEditing={() => stateRef.current?.focus()} inputRef={districtRef} />
+        <FormField label="State" value={form.state} onChangeText={set('state')} placeholder="State" icon="map" error={errors.state} returnKeyType="next" onSubmitEditing={() => mandalRef.current?.focus()} inputRef={stateRef} />
+        <FormField label="Mandal / Block" value={form.mandal} onChangeText={set('mandal')} placeholder="Mandal or block" icon="account-balance" error={errors.mandal} returnKeyType="next" onSubmitEditing={() => addressRef.current?.focus()} inputRef={mandalRef} />
+        <FormField label="School address" value={form.address} onChangeText={set('address')} placeholder="Full address" icon="place" error={errors.address} returnKeyType="next" onSubmitEditing={() => pincodeRef.current?.focus()} inputRef={addressRef} />
+        <FormField label="Pincode" value={form.pincode} onChangeText={(v) => set('pincode')(v.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="6-digit pincode" icon="pin-drop" keyboardType="number-pad" error={errors.pincode} returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} inputRef={pincodeRef} />
+        <FormField label="Contact email" value={form.contactEmail} onChangeText={set('contactEmail')} placeholder="official@school.edu" icon="mail-outline" keyboardType="email-address" autoCapitalize="none" error={errors.contactEmail} returnKeyType="next" onSubmitEditing={() => phoneRef.current?.focus()} inputRef={emailRef} />
+        <FormField label="Contact phone" value={form.contactPhone} onChangeText={set('contactPhone')} placeholder="+91 ..." icon="call" keyboardType="phone-pad" error={errors.contactPhone} returnKeyType="done" onSubmitEditing={() => void submit()} inputRef={phoneRef} />
 
         <TouchableOpacity
           accessibilityRole="button"
-          className="h-12 rounded-xl bg-primaryDark items-center justify-center shadow-sm mt-2"
-          onPress={submit}
+          onPress={() => void submit()}
           disabled={loading}
           activeOpacity={0.85}
+          className={`h-12 rounded-xl items-center justify-center flex-row ${loading ? 'bg-primary/50' : 'bg-primary'}`}
         >
-          {loading ? (
-            <ActivityIndicator color={Colors.white} size="small" />
-          ) : (
-            <Text className="font-manrope-bold text-sm text-white">Create Organisation</Text>
+          {loading ? <ActivityIndicator size="small" color={Colors.white} /> : (
+            <>
+              <MaterialIcons name="add-business" size={18} color={Colors.white} />
+              <Text className="font-manrope-bold text-sm text-white ml-2">Create Organisation</Text>
+            </>
           )}
         </TouchableOpacity>
-
-        <Text className="font-manrope-medium text-[11px] text-textMuted text-center mt-3 leading-4">
-          A unique organisation ID (ORGXXXXXX) is assigned automatically.
-        </Text>
       </ScrollView>
     </View>
   );

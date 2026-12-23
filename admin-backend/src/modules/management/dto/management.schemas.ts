@@ -1,8 +1,9 @@
-import { z } from "zod";
+﻿import { z } from "zod";
 
 const id = z.string().trim().min(1).max(100);
 export const accountQuerySchema = z.object({
   schoolId: id.optional(), classId: id.optional(),
+  section: z.string().trim().max(20).optional(),
   role: z.enum(["STUDENT", "TEACHER"]).optional(),
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -67,3 +68,4 @@ export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 export type CreateSectionInput = z.infer<typeof createSectionSchema>;
 export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
 export type UpdateSubjectInput = z.infer<typeof updateSubjectSchema>;
+

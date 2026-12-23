@@ -1,6 +1,6 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import bcrypt from "bcrypt";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { newId } from "../../common/ids";
 import { DbService } from "../../db/db.service";
 import type { CreateOrganisationInput, UpdateOrganisationInput } from "./dto/organisation.schemas";
@@ -10,6 +10,7 @@ const BCRYPT_ROUNDS = 10;
 type SchoolRow = {
   id: string;
   orgCode: string;
+  orgDomain: string | null;
   name: string;
   udiseCode: string;
   board: string | null;
@@ -26,7 +27,7 @@ type SchoolRow = {
   updatedAt: Date;
 };
 
-const COLUMNS = `"id","orgCode","name","udiseCode","board","principalName","contactEmail","contactPhone","district","mandal","address","state","pincode","isActive","createdAt","updatedAt"`;
+const COLUMNS = `"id","orgCode","orgDomain","name","udiseCode","board","principalName","contactEmail","contactPhone","district","mandal","address","state","pincode","isActive","createdAt","updatedAt"`;
 
 const normalizeSchoolCode = (value: string): string =>
   value.trim().toUpperCase();
@@ -37,11 +38,34 @@ export const normalizeShortName = (value: string): string =>
     .replace(/[^a-z0-9]/g, "")
     .slice(0, 8);
 
-export const buildPrincipalEmail = (shortName: string): string =>
-  `principal@${normalizeShortName(shortName)}.org`;
+export const buildPrincipalEmail = (orgDomain: string): string =>
+  `principal@${orgDomain}`;
 
 const isValidShortName = (value: string): boolean =>
-  /^[a-z0-9]{2,8}$/.test(value);
+  /^[a-z][a-z0-9]{1,7}$/.test(value);
+
+export const buildOrgDomain = (shortName: string): string =>
+  `${normalizeShortName(shortName)}.org`;
+
+const acronymBase = (schoolName: string): string => {
+  const words = (schoolName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const stop = new Set(["of", "the", "and", "for", "a", "an", "in", "at", "to"]);
+  const initials = words.filter((w) => !stop.has(w)).map((w) => w[0]).join("");
+  const base = (initials || words.map((w) => w[0]).join("") || "org")
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 4);
+  return base.length >= 2 ? base : (base + "org").slice(0, 4);
+};
+
+const withNumericSuffix = (base: string): string => {
+  const digits = String(randomInt(1000, 10000)); // 4 digits, keeps total <= 8
+  const head = base.slice(0, 4).replace(/[^a-z0-9]/g, "") || "org";
+  return `${head}${digits}`.slice(0, 8);
+};
 
 /** Strong temporary password shown once to the Super Admin. */
 export const generateTemporaryPassword = (): string => {
@@ -83,6 +107,7 @@ const emptyToNull = (value: string | undefined): string | null => {
 export const toOrganisationDto = (s: SchoolRow) => ({
   id: s.id,
   orgCode: s.orgCode,
+  orgDomain: s.orgDomain,
   schoolName: s.name,
   schoolCode: s.udiseCode,
   board: s.board,
@@ -109,22 +134,34 @@ const emailExists = async (client: DbClient, email: string): Promise<boolean> =>
   return rows.length > 0;
 };
 
+const orgDomainExists = async (client: DbClient, orgDomain: string): Promise<boolean> => {
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT "id" FROM "School" WHERE LOWER("orgDomain") = LOWER($1) LIMIT 1`,
+    [orgDomain]
+  );
+  return rows.length > 0;
+};
+
 const suggestFromName = (schoolName: string): string => {
   const base = normalizeShortName(schoolName);
   if (base.length >= 2) return base.slice(0, 8);
   return "school";
 };
 
-/**
- * Super-admin organisation management.
- * Creates and lists school/organisation records owned by the platform operator.
- */
 @Injectable()
 export class OrganisationsService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
   private fail(message: string, status: number): never {
     throw new HttpException({ error: message }, status);
+  }
+
+  private normalizeBoard(board: string, customBoard?: string): string {
+    const resolved = board === "OTHER" ? (customBoard?.trim() || "") : board;
+    if (board === "OTHER" && !resolved) {
+      this.fail("Board name is required when board is Other.", 400);
+    }
+    return resolved;
   }
 
   async list() {
@@ -134,59 +171,138 @@ export class OrganisationsService {
     return { organisations: rows.map(toOrganisationDto) };
   }
 
-  async suggestShortName(schoolName: string) {
-    const base = suggestFromName(schoolName);
+  async getById(id: string) {
+    const row = await this.db.queryOne<SchoolRow>(
+      `SELECT ${COLUMNS} FROM "School" WHERE "id" = $1`,
+      [id]
+    );
+    if (!row) this.fail("Organisation not found.", 404);
+    return { organisation: toOrganisationDto(row) };
+  }
+
+  async suggestShortName(schoolName: string, requested?: string) {
+    const base = requested?.trim()
+      ? normalizeShortName(requested)
+      : withNumericSuffix(acronymBase(schoolName));
     const candidates: string[] = [];
     const push = (value: string) => {
-      if (isValidShortName(value) && !candidates.includes(value)) candidates.push(value);
+      const v = normalizeShortName(value);
+      if (isValidShortName(v) && !candidates.includes(v)) candidates.push(v);
     };
 
     push(base);
-    for (let i = 1; i <= 99 && candidates.length < 6; i++) {
-      const suffix = String(i);
-      push(`${base.slice(0, Math.max(2, 8 - suffix.length))}${suffix}`);
+    for (let i = 0; i < 20 && candidates.length < 8; i++) {
+      push(withNumericSuffix(acronymBase(schoolName)));
     }
 
     for (const candidate of candidates) {
-      const email = buildPrincipalEmail(candidate);
-      const exists = await this.db.queryOne<{ id: string }>(
-        `SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`,
-        [email]
-      );
-      if (!exists) {
-        return { shortName: candidate, principalEmail: email, available: true };
+      const orgDomain = buildOrgDomain(candidate);
+      const principalEmail = buildPrincipalEmail(orgDomain);
+      const [domainUsed, emailUsed] = await Promise.all([
+        this.db.queryOne<{ id: string }>(`SELECT "id" FROM "School" WHERE LOWER("orgDomain") = LOWER($1) LIMIT 1`, [orgDomain]),
+        this.db.queryOne<{ id: string }>(`SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [principalEmail]),
+      ]);
+      if (!domainUsed && !emailUsed) {
+        return { shortName: candidate, orgDomain, principalEmail, available: true };
       }
     }
 
-    const fallback = `${base.slice(0, 6)}${randomBytes(1).toString("hex").slice(0, 2)}`.slice(0, 8);
-    return { shortName: fallback, principalEmail: buildPrincipalEmail(fallback), available: true };
+    const fallback = withNumericSuffix("org");
+    const orgDomain = buildOrgDomain(fallback);
+    return { shortName: fallback, orgDomain, principalEmail: buildPrincipalEmail(orgDomain), available: true };
+  }
+
+  async checkShortName(shortName: string) {
+    const normalized = normalizeShortName(shortName);
+    if (!isValidShortName(normalized)) {
+      return { shortName: normalized, orgDomain: buildOrgDomain(normalized), available: false, reason: "Use 2-8 chars: letters/numbers, start with a letter." };
+    }
+    const orgDomain = buildOrgDomain(normalized);
+    const principalEmail = buildPrincipalEmail(orgDomain);
+    const [domainUsed, emailUsed] = await Promise.all([
+      this.db.queryOne<{ id: string }>(`SELECT "id" FROM "School" WHERE LOWER("orgDomain") = LOWER($1) LIMIT 1`, [orgDomain]),
+      this.db.queryOne<{ id: string }>(`SELECT "id" FROM "User" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [principalEmail]),
+    ]);
+    const available = !domainUsed && !emailUsed;
+    return { shortName: normalized, orgDomain, principalEmail, available, reason: available ? null : "This organisation domain is already taken." };
   }
 
   async stats() {
-    const row = await this.db.queryOne<{ organisations: number; users: number; students: number; failedEvents: number }>(
+    const row = await this.db.queryOne<{ organisations: number; users: number; students: number; teachers: number; failedEvents: number }>(
       `SELECT
        (SELECT COUNT(*)::int FROM "School") AS organisations,
        (SELECT COUNT(*)::int FROM "User" WHERE "isActive") AS users,
        (SELECT COUNT(*)::int FROM "User" WHERE role='STUDENT' AND "isActive") AS students,
+       (SELECT COUNT(*)::int FROM "User" WHERE role='TEACHER' AND "isActive") AS teachers,
        (SELECT COUNT(*)::int FROM security_events WHERE outcome='failure') AS "failedEvents"`
     );
-    return row ?? { organisations: 0, users: 0, students: 0, failedEvents: 0 };
+    return row ?? { organisations: 0, users: 0, students: 0, teachers: 0, failedEvents: 0 };
   }
 
   async update(id: string, input: UpdateOrganisationInput) {
-    const board = input.board === "OTHER" ? (input.customBoard?.trim() || null) : input.board;
-    const result = await this.db.query(
-      `UPDATE "School" SET "name"=COALESCE($2,"name"),"principalName"=COALESCE($3,"principalName"),
-       "board"=COALESCE($4,"board"),"district"=COALESCE($5,"district"),"state"=COALESCE($6,"state"),
-       "mandal"=COALESCE($7,"mandal"),"address"=COALESCE($8,"address"),"pincode"=COALESCE($9,"pincode"),
-       "contactEmail"=COALESCE($10,"contactEmail"),"contactPhone"=COALESCE($11,"contactPhone"),
-       "updatedAt"=(NOW() AT TIME ZONE 'UTC') WHERE "id"=$1`,
-      [id, input.schoolName, input.principalName, board, input.district, input.state, input.mandal,
-        input.address, input.pincode, input.contactEmail?.toLowerCase(), input.contactPhone]
+    const existingOrg = await this.db.queryOne<SchoolRow>(
+      `SELECT ${COLUMNS} FROM "School" WHERE "id" = $1`,
+      [id]
     );
-    if (result.rowCount === 0) this.fail("Organisation not found", 404);
-    const school = await this.db.queryOne<SchoolRow>(`SELECT ${COLUMNS} FROM "School" WHERE "id"=$1`, [id]);
-    return { organisation: toOrganisationDto(school!) };
+    if (!existingOrg) this.fail("Organisation not found.", 404);
+
+    const schoolCode = normalizeSchoolCode(input.schoolCode);
+    const board = this.normalizeBoard(input.board, input.customBoard);
+
+    const duplicate = await this.db.queryOne<{ id: string }>(
+      `SELECT "id" FROM "School" WHERE LOWER("udiseCode") = LOWER($1) AND "id" <> $2`,
+      [schoolCode, id]
+    );
+    if (duplicate) {
+      this.fail("This school code is already registered.", 409);
+    }
+
+    try {
+      const updated = await this.db.queryOne<SchoolRow>(
+        `UPDATE "School"
+            SET "name" = $2,
+                "udiseCode" = $3,
+                "board" = $4,
+                "principalName" = $5,
+                "contactEmail" = $6,
+                "contactPhone" = $7,
+                "district" = $8,
+                "mandal" = $9,
+                "address" = $10,
+                "state" = $11,
+                "pincode" = $12,
+                "updatedAt" = (NOW() AT TIME ZONE 'UTC')
+          WHERE "id" = $1
+          RETURNING ${COLUMNS}`,
+        [
+          id,
+          input.schoolName.trim(),
+          schoolCode,
+          board,
+          input.principalName.trim(),
+          input.contactEmail.trim().toLowerCase(),
+          input.contactPhone.trim(),
+          input.district.trim(),
+          input.mandal.trim(),
+          input.address.trim(),
+          input.state.trim(),
+          input.pincode.trim(),
+        ]
+      );
+
+      if (!updated) this.fail("Organisation not found.", 404);
+      return { organisation: toOrganisationDto(updated) };
+    } catch (error) {
+      const conflict = error as { code?: string; constraint?: string };
+      if (
+        conflict.code === "23505" &&
+        (conflict.constraint === "School_udiseCode_key" ||
+          conflict.constraint === "School_udiseCode_lower_key")
+      ) {
+        this.fail("This school code is already registered.", 409);
+      }
+      throw error;
+    }
   }
 
   async setActive(id: string, active: boolean) {
@@ -215,13 +331,10 @@ export class OrganisationsService {
     const schoolCode = normalizeSchoolCode(input.schoolCode);
     const shortName = normalizeShortName(input.shortName);
     if (!isValidShortName(shortName)) {
-      this.fail("Short name must be 2-8 characters (letters/numbers only).", 400);
+      this.fail("Organisation domain name must be 2-8 chars (letters/numbers, start with a letter).", 400);
     }
 
-    const board = input.board === "OTHER" ? (input.customBoard?.trim() || "") : input.board;
-    if (input.board === "OTHER" && !board) {
-      this.fail("Board name is required when board is Other.", 400);
-    }
+    const board = this.normalizeBoard(input.board, input.customBoard);
 
     const existing = await this.db.queryOne<{ id: string }>(
       `SELECT "id" FROM "School" WHERE LOWER("udiseCode") = LOWER($1)`,
@@ -236,27 +349,32 @@ export class OrganisationsService {
     const profileId = newId();
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
-    const principalEmail = buildPrincipalEmail(shortName);
+    const orgDomain = buildOrgDomain(shortName);
+    const principalEmail = buildPrincipalEmail(orgDomain);
 
     try {
       const result = await this.db.tx(async (client) => {
+        if (await orgDomainExists(client, orgDomain)) {
+          this.fail(`Organisation domain ${orgDomain} is already taken. Choose a different short name.`, 409);
+        }
         if (await emailExists(client, principalEmail)) {
-          this.fail(`Organisation user id ${principalEmail} is already taken. Choose a different short name.`, 409);
+          this.fail(`Organisation login ${principalEmail} is already taken. Choose a different short name.`, 409);
         }
 
         const orgCode = await nextOrgCode(client);
 
         const schoolResult = await client.query<SchoolRow>(
           `INSERT INTO "School"
-             ("id","orgCode","name","udiseCode","board","principalName",
+             ("id","orgCode","orgDomain","name","udiseCode","board","principalName",
               "contactEmail","contactPhone","district","mandal","address",
               "state","pincode","isActive","createdAt","updatedAt")
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,
                    (NOW() AT TIME ZONE 'UTC'), (NOW() AT TIME ZONE 'UTC'))
            RETURNING ${COLUMNS}`,
           [
             schoolId,
             orgCode,
+            orgDomain,
             input.schoolName.trim(),
             schoolCode,
             board,
@@ -310,8 +428,11 @@ export class OrganisationsService {
         if (conflict.constraint === "School_orgCode_key") {
           this.fail("Could not generate a unique organisation code. Please retry.", 409);
         }
+        if (conflict.constraint === "School_orgDomain_key") {
+          this.fail("This organisation domain is already taken. Choose a different short name.", 409);
+        }
         if (conflict.constraint === "User_email_key") {
-          this.fail("This organisation user id is already taken. Choose a different short name.", 409);
+          this.fail("This organisation login is already taken. Choose a different short name.", 409);
         }
       }
       throw error;

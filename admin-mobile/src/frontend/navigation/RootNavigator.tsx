@@ -14,7 +14,9 @@ import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
 import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
+import { SuperAdminOrganisationsScreen } from '../screens/SuperAdminOrganisationsScreen';
 import { SuperAdminCreateOrganisationScreen } from '../screens/SuperAdminCreateOrganisationScreen';
+import { SuperAdminEditOrganisationScreen } from '../screens/SuperAdminEditOrganisationScreen';
 import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 import { AnnouncementsScreen } from '../screens/AnnouncementsScreen';
 import { ResultsScreen } from '../screens/ResultsScreen';
@@ -22,37 +24,8 @@ import { DoubtsScreen } from '../screens/DoubtsScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { MaterialsScreen } from '../screens/MaterialsScreen';
 import { ManagementScreen } from '../screens/ManagementScreen';
-import { AdminBottomNav, TeacherCreateActivityButton } from '../components/AdminBottomNav';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-
-const withStaffNav = (
-  Screen: React.ComponentType<any>,
-  activeTab: 'Home' | 'Workspace' | 'Profile',
-  isTeacher: boolean
-): React.ComponentType<any> => {
-  const StaffScreen: React.FC<any> = (props) => (
-    <View style={{ flex: 1, backgroundColor: Colors.white }}>
-      <Screen {...props} />
-      <AdminBottomNav
-        activeTab={activeTab}
-        isTeacher={isTeacher}
-        navigation={
-          props.navigation as NativeStackNavigationProp<RootStackParamList>
-        }
-      />
-      {isTeacher && activeTab === 'Home' ? (
-        <TeacherCreateActivityButton
-          navigation={
-            props.navigation as NativeStackNavigationProp<RootStackParamList>
-          }
-        />
-      ) : null}
-    </View>
-  );
-  return StaffScreen;
-};
 
 const LoadingScreen: React.FC = () => (
   <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -64,16 +37,17 @@ export const RootNavigator: React.FC = () => {
   const admin = useAdminAuth();
   const superAdmin = useSuperAdminAuth();
   const loading = admin.loading || superAdmin.loading;
-  const isTeacher = admin.user?.role === 'TEACHER';
+  const email = (admin.user?.email ?? '').trim().toLowerCase();
+  const isTeacher =
+    !email.startsWith('principal@') &&
+    (admin.user?.role === 'TEACHER' || email.startsWith('teacher'));
 
   return (
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: Colors.surface },
-        animation: 'slide_from_right',
-        animationDuration: 260,
-        gestureEnabled: true,
+        animation: 'default',
       }}
     >
       {loading ? (
@@ -85,11 +59,16 @@ export const RootNavigator: React.FC = () => {
             component={SuperAdminHomeScreen}
             options={{ animation: 'fade' }}
           />
-          <Stack.Screen name="Management" component={ManagementScreen} />
+          <Stack.Screen name="SuperAdminOrganisations" component={SuperAdminOrganisationsScreen} />
           <Stack.Screen
             name="SuperAdminCreateOrganisation"
             component={SuperAdminCreateOrganisationScreen}
           />
+          <Stack.Screen
+            name="SuperAdminEditOrganisation"
+            component={SuperAdminEditOrganisationScreen}
+          />
+          <Stack.Screen name="Management" component={ManagementScreen} />
         </Stack.Group>
       ) : !admin.isAuthenticated ? (
         <Stack.Group>
@@ -101,22 +80,18 @@ export const RootNavigator: React.FC = () => {
         <Stack.Group>
           <Stack.Screen
             name="Home"
-            component={withStaffNav(
-              isTeacher ? TeacherHomeScreen : AdminHomeScreen,
-              'Home',
-              isTeacher
-            )}
+            component={isTeacher ? TeacherHomeScreen : AdminHomeScreen}
             options={{ animation: 'fade' }}
           />
-          <Stack.Screen name="AddAccount" component={withStaffNav(AddAccountScreen, 'Workspace', isTeacher)} />
-          <Stack.Screen name="EditProfile" component={withStaffNav(EditProfileScreen, 'Profile', isTeacher)} />
-          <Stack.Screen name="Attendance" component={withStaffNav(AttendanceUploadScreen, 'Workspace', isTeacher)} />
-          <Stack.Screen name="Announcements" component={withStaffNav(AnnouncementsScreen, 'Workspace', isTeacher)} />
-          <Stack.Screen name="Doubts" component={withStaffNav(DoubtsScreen, 'Workspace', isTeacher)} />
-          <Stack.Screen name="Activities" component={withStaffNav(ActivitiesScreen, 'Workspace', isTeacher)} />
-          <Stack.Screen name="Materials" component={withStaffNav(MaterialsScreen, 'Workspace', isTeacher)} />
-          {!isTeacher ? <Stack.Screen name="Management" component={withStaffNav(ManagementScreen, 'Workspace', false)} /> : null}
-          {!isTeacher ? <Stack.Screen name="Results" component={withStaffNav(ResultsScreen, 'Workspace', false)} /> : null}
+          <Stack.Screen name="AddAccount" component={AddAccountScreen} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+          <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
+          <Stack.Screen name="Results" component={ResultsScreen} />
+          <Stack.Screen name="Doubts" component={DoubtsScreen} />
+          <Stack.Screen name="Activities" component={ActivitiesScreen} />
+          <Stack.Screen name="Materials" component={MaterialsScreen} />
+          <Stack.Screen name="Management" component={ManagementScreen} />
+          {isTeacher ? <Stack.Screen name="Attendance" component={AttendanceUploadScreen} /> : null}
         </Stack.Group>
       )}
     </Stack.Navigator>
@@ -124,3 +99,4 @@ export const RootNavigator: React.FC = () => {
 };
 
 export default RootNavigator;
+

@@ -33,8 +33,8 @@ export const managementClient = (platform: boolean) => {
     school: async () => (await api.get<SchoolProfile>(`${base}/school`)).data,
     updateSchool: async (input: Partial<SchoolProfile>) => client.patch(`${base}/school`, input),
     options: async (schoolId?: string) => (await client.get<Options>(`${base}/options`, { params: { schoolId } })).data,
-    accounts: async (params: { schoolId?: string; role?: string; classId?: string; search?: string; page: number }) =>
-      (await client.get<{ items: ManagedAccount[]; total: number }>(`${base}/accounts`, { params })).data,
+    accounts: async (params: { schoolId?: string; role?: string; classId?: string; section?: string; search?: string; page: number }) =>
+      (await client.get<{ items: ManagedAccount[]; total: number; stats?: { total: number; students: number; teachers: number } }>(`${base}/accounts`, { params })).data,
     update: async (id: string, input: Partial<Pick<ManagedAccount, 'name' | 'email' | 'isActive' | 'classId' | 'section'>>) =>
       client.patch(`${base}/accounts/${encodeURIComponent(id)}`, input),
     reset: async (id: string, password: string) =>
