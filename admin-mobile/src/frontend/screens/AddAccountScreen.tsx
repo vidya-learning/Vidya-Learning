@@ -72,6 +72,20 @@ export function AddAccountScreen({ route, navigation }: Props) {
         className="h-12 rounded-xl bg-primary items-center justify-center">
         {busy ? <ActivityIndicator color="white" /> : <Text className="font-manrope-bold text-white">{teacher ? 'Create Teacher' : 'Create Student'}</Text>}
       </TouchableOpacity>
+      {user?.role !== 'TEACHER' ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('BulkImport', { role: teacher ? 'TEACHER' : 'STUDENT' })}
+          className="mt-4 rounded-xl border border-border bg-surfaceSoft px-4 py-3"
+        >
+          <Text className="font-manrope-bold text-xs text-primary">
+            Need to add many {teacher ? 'teachers' : 'students'} at once?
+          </Text>
+          <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+            Upload a CSV or Excel (.xlsx) sheet instead →
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </>}
   </StaffFormLayout>;
 }

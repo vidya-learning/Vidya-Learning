@@ -6,6 +6,11 @@ import type {
   AdminMeResponse,
   AdminRefreshResponse,
   AdminSignupInput,
+  BulkImportCommitResult,
+  BulkImportFormat,
+  BulkImportMode,
+  BulkImportPreviewResult,
+  BulkImportRole,
   CreateStudentInput, CreateTeacherInput, CreatedAccountResponse,
   UpdateStaffProfileInput, UpdateStaffProfileResponse,
 } from '../types/auth';
@@ -301,6 +306,74 @@ export const staffApi = {
   },
   updateProfile: async (input: UpdateStaffProfileInput): Promise<UpdateStaffProfileResponse> => {
     const res = await api.patch<UpdateStaffProfileResponse>('/api/v1/admin/profile', input);
+    return res.data;
+  },
+};
+
+export type BulkImportUploadFile = {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+  file?: File;
+};
+
+const appendBulkFile = (form: FormData, file: BulkImportUploadFile) => {
+  if (file.file) {
+    form.append('file', file.file, file.name);
+  } else {
+    form.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.type,
+    } as unknown as Blob);
+  }
+};
+
+export const bulkImportApi = {
+  downloadTemplate: async (role: BulkImportRole, format: BulkImportFormat): Promise<Blob> => {
+    const res = await api.get<Blob>('/api/v1/admin/bulk-import/template', {
+      params: { role, format },
+      responseType: 'blob',
+    });
+    return res.data;
+  },
+  preview: async (input: {
+    role: BulkImportRole;
+    defaultPassword?: string;
+    file: BulkImportUploadFile;
+  }): Promise<BulkImportPreviewResult> => {
+    const form = new FormData();
+    form.append('role', input.role);
+    if (input.defaultPassword?.trim()) {
+      form.append('defaultPassword', input.defaultPassword.trim());
+    }
+    appendBulkFile(form, input.file);
+    const res = await api.post<BulkImportPreviewResult>(
+      '/api/v1/admin/bulk-import/preview',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 }
+    );
+    return res.data;
+  },
+  commit: async (input: {
+    role: BulkImportRole;
+    mode: BulkImportMode;
+    defaultPassword?: string;
+    file: BulkImportUploadFile;
+  }): Promise<BulkImportCommitResult> => {
+    const form = new FormData();
+    form.append('role', input.role);
+    form.append('mode', input.mode);
+    if (input.defaultPassword?.trim()) {
+      form.append('defaultPassword', input.defaultPassword.trim());
+    }
+    appendBulkFile(form, input.file);
+    const res = await api.post<BulkImportCommitResult>(
+      '/api/v1/admin/bulk-import/commit',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+    );
     return res.data;
   },
 };

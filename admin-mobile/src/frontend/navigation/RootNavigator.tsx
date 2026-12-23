@@ -11,6 +11,7 @@ import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
 import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
+import { BulkImportScreen } from '../screens/BulkImportScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
 import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
@@ -115,6 +116,7 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="Doubts" component={withStaffNav(DoubtsScreen, 'Workspace', isTeacher)} />
           <Stack.Screen name="Activities" component={withStaffNav(ActivitiesScreen, 'Workspace', isTeacher)} />
           <Stack.Screen name="Materials" component={withStaffNav(MaterialsScreen, 'Workspace', isTeacher)} />
+          {!isTeacher ? <Stack.Screen name="BulkImport" component={withStaffNav(BulkImportScreen, 'Workspace', false)} /> : null}
           {!isTeacher ? <Stack.Screen name="Management" component={withStaffNav(ManagementScreen, 'Workspace', false)} /> : null}
           {!isTeacher ? <Stack.Screen name="Results" component={withStaffNav(ResultsScreen, 'Workspace', false)} /> : null}
         </Stack.Group>

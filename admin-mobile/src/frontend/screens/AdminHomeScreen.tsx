@@ -24,11 +24,13 @@ const QUICK_ACTIONS: {
   label: string;
   caption: string;
   role?: 'STUDENT' | 'TEACHER';
-  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials' | 'Management';
+  screen?: 'Announcements' | 'Results' | 'Doubts' | 'Attendance' | 'Activities' | 'Materials' | 'Management' | 'BulkImport';
   mode?: 'curriculum' | 'school';
+  adminOnly?: boolean;
 }[] = [
   { icon: 'person-add', label: 'Add Student', caption: 'Create student accounts', role: 'STUDENT' },
   { icon: 'groups', label: 'Add Teacher', caption: 'Onboard teaching staff', role: 'TEACHER' },
+  { icon: 'upload-file', label: 'Bulk Upload', caption: 'Import CSV / Excel sheets', screen: 'BulkImport', adminOnly: true },
   { icon: 'manage-accounts', label: 'Manage School', caption: 'Accounts, classes & faculty assignments', screen: 'Management' },
   { icon: 'account-tree', label: 'Class & Subjects', caption: 'Manage classes, sections and subjects', screen: 'Management', mode: 'curriculum' },
   { icon: 'domain', label: 'School Profile', caption: 'Edit organisation details', screen: 'Management', mode: 'school' },
@@ -166,7 +168,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
           <Text className="font-manrope-bold text-base text-textPrimary">Quick Actions</Text>
         </View>
         <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
-          {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && (action.role === 'TEACHER' || action.mode))).map((action) => (
+          {QUICK_ACTIONS.filter(action => !(user?.role === 'TEACHER' && (action.role === 'TEACHER' || action.mode || action.adminOnly))).map((action) => (
             <TouchableOpacity
               key={action.label}
               accessibilityRole="button"
@@ -174,6 +176,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
               onPress={() => {
                 if (action.role) navigation.navigate('AddAccount', { role: action.role });
                 else if (action.screen === 'Management') navigation.navigate('Management', { mode: action.mode });
+                else if (action.screen === 'BulkImport') navigation.navigate('BulkImport', undefined);
                 else if (action.screen) navigation.navigate(action.screen);
               }}
               className="rounded-2xl border border-border bg-white px-4 py-4"

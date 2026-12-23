@@ -79,3 +79,57 @@ export interface UpdateStaffProfileInput {
 export interface UpdateStaffProfileResponse extends AdminMeResponse {
   requiresLogin: boolean;
 }
+
+export type BulkImportRole = 'STUDENT' | 'TEACHER';
+export type BulkImportMode = 'skip_invalid' | 'all_or_nothing';
+export type BulkImportFormat = 'csv' | 'xlsx';
+export type BulkRowStatus =
+  | 'valid'
+  | 'invalid'
+  | 'duplicate_in_file'
+  | 'already_exists'
+  | 'created'
+  | 'skipped';
+
+export interface BulkPreviewRow {
+  rowNumber: number;
+  name: string;
+  email: string;
+  grade?: number | null;
+  section?: string | null;
+  medium?: string | null;
+  parentPhone?: string | null;
+  designation?: string | null;
+  phone?: string | null;
+  status: BulkRowStatus;
+  errors: string[];
+}
+
+export interface BulkImportPreviewResult {
+  role: BulkImportRole;
+  fileName: string;
+  totalRows: number;
+  validCount: number;
+  invalidCount: number;
+  duplicateInFileCount: number;
+  existingInDbCount: number;
+  rows: BulkPreviewRow[];
+}
+
+export interface BulkImportCommitResult {
+  role: BulkImportRole;
+  mode: BulkImportMode;
+  fileName: string;
+  totalRows: number;
+  createdCount: number;
+  skippedCount: number;
+  failedCount: number;
+  created: {
+    rowNumber: number;
+    id: string;
+    name: string;
+    email: string;
+    role: BulkImportRole;
+  }[];
+  errors: BulkPreviewRow[];
+}
