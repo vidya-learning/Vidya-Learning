@@ -17,24 +17,22 @@ import { AuthService } from "./auth.service";
 import { JwtAuthGuard, type AuthedRequest } from "./jwt.guard";
 import { StudentRoleGuard } from "./student-role.guard";
 import {
+  type ForgotPasswordBody,
+  type LinkSiblingBody,
+  type LoginBody,
+  type PrivacyConsentBody,
+  type RefreshBody,
+  type ResetPasswordBody,
+  type SwitchSiblingBody,
+  type VerifyEmailBody,
   linkSiblingBodySchema,
   loginBodySchema,
   forgotPasswordBodySchema,
-  refreshBodySchema,
-  switchSiblingBodySchema,
-  type LinkSiblingBody,
-  type LoginBody,
-  type RefreshBody,
-  type SwitchSiblingBody,
-  resetPasswordBodySchema,
-  type ForgotPasswordBody,
-  type LoginBody,
-  type RefreshBody,
-  type ResetPasswordBody,
   privacyConsentBodySchema,
-  type PrivacyConsentBody,
+  refreshBodySchema,
+  resetPasswordBodySchema,
+  switchSiblingBodySchema,
   verifyEmailBodySchema,
-  type VerifyEmailBody,
 } from "./dto/auth.schemas";
 
 
@@ -174,6 +172,8 @@ export class AuthController {
     @Param("studentId") studentId: string
   ) {
     return this.auth.unlinkSibling(req.user!.sub, studentId);
+  }
+
   @Post("verify-email")
   @HttpCode(200)
   @ApiZodBody(verifyEmailBodySchema)

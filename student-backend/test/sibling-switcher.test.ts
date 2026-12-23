@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { ConfigService } from "@nestjs/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbService } from "../src/db/db.service";
+import type { MailerService } from "../src/mailer/mailer.service";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { verifyAccessToken } from "../src/modules/auth/jwt";
 import {
@@ -17,8 +18,13 @@ describe("sibling switcher auth", () => {
     tx: vi.fn(),
   };
   const client = { query: vi.fn() };
+  const mailer = { sendOtpEmail: vi.fn() };
   const config = new ConfigService({ JWT_SECRET: "sibling-test-secret" });
-  const service = new AuthService(db as unknown as DbService, config);
+  const service = new AuthService(
+    db as unknown as DbService,
+    config,
+    mailer as unknown as MailerService
+  );
 
   let passwordHash = "";
 

@@ -4,7 +4,6 @@ import bcrypt from "bcrypt";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { newId } from "../../common/ids";
 import { clientQuery, DbService, SQL_NOW_UTC } from "../../db/db.service";
-import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { MailerService } from "../../mailer/mailer.service";
 import { refreshTokenTtlMs, signAccessToken } from "./jwt";
 import { isPasswordReused } from "../../common/password-policy";
@@ -490,6 +489,8 @@ export class AuthService {
       [targetStudentId, shared.family_id]
     );
     return this.listSiblings(currentUserId);
+  }
+
   async verifyEmail(input: { email: string; otp: string }) {
     const email = normalizeEmail(input.email);
     const verified = await this.db.queryOne<{ id: string }>(
