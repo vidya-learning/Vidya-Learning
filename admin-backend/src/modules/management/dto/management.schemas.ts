@@ -1,4 +1,4 @@
-import { z } from "zod";
+﻿import { z } from "zod";
 
 const id = z.string().trim().min(1).max(100);
 export const accountQuerySchema = z.object({
@@ -67,3 +67,4 @@ export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 export type CreateSectionInput = z.infer<typeof createSectionSchema>;
 export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
 export type UpdateSubjectInput = z.infer<typeof updateSubjectSchema>;
+

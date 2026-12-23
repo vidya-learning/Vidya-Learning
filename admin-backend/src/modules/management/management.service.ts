@@ -164,21 +164,35 @@ export class ManagementService {
 
   async accounts(actor: JwtPayload, q: AccountQuery) {
     const schoolId = await this.school(actor, q.schoolId);
-    const params = [schoolId, q.role ?? null, q.classId ?? null, q.search ? `%${q.search}%` : null];
+    const params = [schoolId, q.role ?? null, q.classId ?? null, q.search ? `%${q.search}%` : null, q.section ?? null];
     const from = `FROM "User" u LEFT JOIN "StudentProfile" sp ON sp."userId"=u.id
       LEFT JOIN "AdminProfile" ap ON ap."userId"=u.id
       LEFT JOIN "SchoolClass" sc ON sc.id=sp."activeClassId"
       WHERE u.role IN ('STUDENT','TEACHER') AND COALESCE(sp."schoolId",ap."schoolId")=$1
       AND ($2::text IS NULL OR u.role::text=$2)
       AND ($3::text IS NULL OR sp."activeClassId"=$3)
-      AND ($4::text IS NULL OR u.name ILIKE $4 OR u.email ILIKE $4)`;
-    const [rows, total] = await Promise.all([
+      AND ($4::text IS NULL OR u.name ILIKE $4 OR u.email ILIKE $4)
+      AND ($5::text IS NULL OR sp.section = $5)`;
+    const [rows, total, stats] = await Promise.all([
       this.db.query(`SELECT u.id,u.name,u.email,u.role,u."isActive",sp."activeClassId" AS "classId",
-        sc.title AS "className",sp.section ${from} ORDER BY u.name,u.id LIMIT 50 OFFSET $5`,
+        sc.title AS "className",sp.section ${from} ORDER BY u.name,u.id LIMIT 50 OFFSET $6`,
       [...params, (q.page - 1) * 50]),
       this.db.queryOne<{ total: number }>(`SELECT COUNT(*)::int AS total ${from}`, params),
+      this.db.queryOne<{ students: number; teachers: number }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE u.role='STUDENT')::int AS students,
+           COUNT(*) FILTER (WHERE u.role='TEACHER')::int AS teachers
+         ${from}`,
+        params,
+      ),
     ]);
-    return { items: rows.rows, total: total?.total ?? 0, page: q.page };
+    const totalCount = total?.total ?? 0;
+    return {
+      items: rows.rows,
+      total: totalCount,
+      page: q.page,
+      stats: { total: totalCount, students: stats?.students ?? 0, teachers: stats?.teachers ?? 0 },
+    };
   }
 
   private async target(actor: JwtPayload, id: string) {

@@ -10,6 +10,13 @@ type Staff = {
   id: string; role: string; email: string; passwordHash: string;
   emailVerifiedAt: Date | null; schoolId: string | null;
   schoolName: string | null; district: string | null; schoolCode: string | null;
+  orgDomain: string | null; schoolActive: boolean | null;
+};
+
+const RESERVED_USERNAME_KEYWORDS = ["principal", "admin", "superadmin"];
+const hasReservedKeyword = (value: string) => {
+  const compact = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return RESERVED_USERNAME_KEYWORDS.some((k) => compact.includes(k.replace(/[^a-z0-9]/g, "")));
 };
 
 @Injectable()
@@ -26,21 +33,36 @@ export class StaffService {
   private async staff(userId: string): Promise<Staff> {
     const user = await this.db.queryOne<Staff>(
       `SELECT u."id", u."role", u."email", u."passwordHash", u."emailVerifiedAt",
-              p."schoolId", s."name" AS "schoolName", s."district", s."udiseCode" AS "schoolCode"
+              p."schoolId", s."name" AS "schoolName", s."district", s."udiseCode" AS "schoolCode",
+              s."orgDomain" AS "orgDomain", s."isActive" AS "schoolActive"
          FROM "User" u LEFT JOIN "AdminProfile" p ON p."userId" = u."id"
          LEFT JOIN "School" s ON s."id" = p."schoolId" WHERE u."id" = $1`, [userId],
     );
     if (!user || !isStaffRole(user.role) || !user.emailVerifiedAt) {
       this.fail("Active staff account required", 403);
     }
+    if (user.schoolActive === false) {
+      this.fail("This organisation is deactivated. Contact the platform administrator.", 403);
+    }
     return user;
   }
 
   private conflict(error: unknown): never {
     if ((error as { code?: string }).code === "23505") {
-      this.fail("An account with this email already exists.", 409);
+      this.fail("An account with this email/username already exists in this organisation.", 409);
     }
     throw error;
+  }
+
+  private buildOrgEmail(localPart: string, orgDomain: string): string {
+    const local = (localPart || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{1,30}$/.test(local)) {
+      this.fail("Username must be 2-31 chars (letters/numbers, dot, underscore, hyphen) and start with a letter/number.", 400);
+    }
+    if (hasReservedKeyword(local)) {
+      this.fail("Username cannot include reserved words like admin, principal, or superadmin.", 400);
+    }
+    return `${local}@${orgDomain.toLowerCase()}`;
   }
 
   async createStudent(actorId: string, input: CreateStudentInput) {
@@ -59,7 +81,8 @@ export class StaffService {
       this.fail("Only a principal or administrator can create teachers.", 403);
     }
     if (!actor.schoolId || !actor.schoolName) this.fail("Your account must be linked to a school.", 403);
-    const email = input.email.trim().toLowerCase();
+    if (!actor.orgDomain) this.fail("This organisation does not have an organisation domain configured. Contact Super Admin.", 400);
+    const email = this.buildOrgEmail(input.username, actor.orgDomain);
     const id = newId();
     const passwordHash = await bcrypt.hash(input.password, 10);
     try {

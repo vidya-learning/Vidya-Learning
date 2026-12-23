@@ -35,6 +35,7 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
   avatarUrl: string | null;
   schoolId: string | null;
   schoolActive: boolean | null;
+  orgDomain: string | null;
   schoolName: string | null;
   schoolCode: string | null;
   district: string | null;
@@ -50,6 +51,7 @@ const ADMIN_USER_SELECT = `
          p."designation", p."phone", p."avatarUrl",
          s."id" AS "schoolId", s."name" AS "schoolName",
           s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address",
+          s."orgDomain" AS "orgDomain",
           s."isActive" AS "schoolActive"
     FROM "User" u
     LEFT JOIN "AdminProfile" p ON p."userId" = u."id"
@@ -116,9 +118,11 @@ export class AdminAuthService {
             id: user.schoolId,
             name: user.schoolName,
             udiseCode: user.schoolCode,
+            orgDomain: user.orgDomain,
             district: user.district,
             mandal: user.mandal,
             address: user.address,
+            isActive: user.schoolActive ?? true,
           }
         : null,
     };
@@ -243,8 +247,11 @@ export class AdminAuthService {
       this.fail("Invalid email or password", 401);
     }
 
-    if (!user.emailVerifiedAt || user.isActive === false || user.schoolActive === false) {
+    if (!user.emailVerifiedAt || user.isActive === false) {
       this.fail("Account not active. Contact your organisation administrator.", 403);
+    }
+    if (user.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
     }
 
     const full = await this.findAdminUserById(user.id);

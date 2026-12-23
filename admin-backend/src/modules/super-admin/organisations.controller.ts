@@ -4,9 +4,9 @@ import {
   Get,
   HttpCode,
   Inject,
-  Post,
-  Patch,
   Param,
+  Patch,
+  Post,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -18,10 +18,12 @@ import { SuperAdminRoleGuard } from "./super-admin-role.guard";
 import { OrganisationsService } from "./organisations.service";
 import {
   createOrganisationSchema,
+  organisationIdParamSchema,
   suggestShortNameQuerySchema,
-  type CreateOrganisationInput,
-  type SuggestShortNameQuery,
   updateOrganisationSchema,
+  type CreateOrganisationInput,
+  type OrganisationIdParam,
+  type SuggestShortNameQuery,
   type UpdateOrganisationInput,
 } from "./dto/organisation.schemas";
 
@@ -48,17 +50,37 @@ export class OrganisationsController {
     return this.organisations.list();
   }
 
+  @Get("stats")
+  stats() {
+    return this.organisations.stats();
+  }
+
   @Get("suggest-short-name")
   @ApiOperation({
-    summary: "Suggest organisation short name",
+    summary: "Suggest/check organisation short name",
     description:
-      "Suggests an available short name (max 8 chars) for the principal login id principal@<short>.org.",
+      "Suggests an available org domain base (max 8 chars) or checks a requested one. Domain becomes <shortName>.org and is immutable.",
   })
   suggestShortName(
     @Query(new ZodValidationPipe(suggestShortNameQuerySchema))
     query: SuggestShortNameQuery
   ) {
+    if (query.shortName?.trim()) {
+      return this.organisations.checkShortName(query.shortName);
+    }
     return this.organisations.suggestShortName(query.schoolName);
+  }
+
+  @Get(":id")
+  @ApiOperation({
+    summary: "Get organisation",
+    description: "Returns one organisation by id.",
+  })
+  getById(
+    @Param(new ZodValidationPipe(organisationIdParamSchema))
+    params: OrganisationIdParam
+  ) {
+    return this.organisations.getById(params.id);
   }
 
   @Post()
@@ -67,7 +89,7 @@ export class OrganisationsController {
     summary: "Create an organisation",
     description:
       "Creates a school/organisation record, assigns an internal org code (ORG000001), " +
-      "and provisions the principal ADMIN login (principal@<short>.org) with a temporary password.",
+      "and provisions the principal ADMIN login (principal@<orgDomain>) with a temporary password.",
   })
   @ApiZodBody(createOrganisationSchema)
   create(
@@ -77,14 +99,20 @@ export class OrganisationsController {
     return this.organisations.create(body);
   }
 
-  @Get("stats")
-  stats() {
-    return this.organisations.stats();
-  }
-
   @Patch(":id")
-  update(@Param("id") id: string, @Body(new ZodValidationPipe(updateOrganisationSchema)) body: UpdateOrganisationInput) {
-    return this.organisations.update(id, body);
+  @ApiOperation({
+    summary: "Update an organisation",
+    description:
+      "Updates organisation details. Org domain and principal login credentials are not changed by this endpoint.",
+  })
+  @ApiZodBody(updateOrganisationSchema)
+  update(
+    @Param(new ZodValidationPipe(organisationIdParamSchema))
+    params: OrganisationIdParam,
+    @Body(new ZodValidationPipe(updateOrganisationSchema))
+    body: UpdateOrganisationInput
+  ) {
+    return this.organisations.update(params.id, body);
   }
 
   @Post(":id/deactivate")

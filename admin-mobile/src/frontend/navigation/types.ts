@@ -8,6 +8,7 @@ export type RootStackParamList = {
   SuperAdminLogin: undefined;
   SuperAdminHome: undefined;
   SuperAdminCreateOrganisation: undefined;
+  SuperAdminEditOrganisation: { organisationId: string };
   Attendance: undefined;
   Announcements: undefined;
   Results: undefined;
@@ -16,3 +17,4 @@ export type RootStackParamList = {
   Materials: undefined;
   Management: { mode?: 'accounts' | 'assignments' | 'curriculum' | 'school' | 'settings' | 'events' } | undefined;
 };
+

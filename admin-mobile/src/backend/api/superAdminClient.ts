@@ -9,8 +9,12 @@ import type {
 import type {
   CreateOrganisationInput,
   CreateOrganisationResponse,
+  GetOrganisationResponse,
   ListOrganisationsResponse,
+  OrgStatsResponse,
   SuggestShortNameResponse,
+  UpdateOrganisationInput,
+  UpdateOrganisationResponse,
 } from '../types/organisation';
 
 export const SUPER_ADMIN_TOKEN_KEY = '@vidya_super_admin_token';
@@ -87,10 +91,20 @@ export const superAdminOrgsApi = {
     );
     return res.data;
   },
-  suggestShortName: async (schoolName: string): Promise<SuggestShortNameResponse> => {
+  stats: async (): Promise<OrgStatsResponse> => {
+    const res = await superAdminApi.get<OrgStatsResponse>('/api/v1/super-admin/organisations/stats');
+    return res.data;
+  },
+  getById: async (id: string): Promise<GetOrganisationResponse> => {
+    const res = await superAdminApi.get<GetOrganisationResponse>(
+      `/api/v1/super-admin/organisations/${encodeURIComponent(id)}`
+    );
+    return res.data;
+  },
+  suggestShortName: async (schoolName: string, shortName?: string): Promise<SuggestShortNameResponse> => {
     const res = await superAdminApi.get<SuggestShortNameResponse>(
       '/api/v1/super-admin/organisations/suggest-short-name',
-      { params: { schoolName } }
+      { params: { schoolName, ...(shortName ? { shortName } : {}) } }
     );
     return res.data;
   },
@@ -100,6 +114,23 @@ export const superAdminOrgsApi = {
     const res = await superAdminApi.post<CreateOrganisationResponse>(
       '/api/v1/super-admin/organisations',
       input
+    );
+    return res.data;
+  },
+  update: async (
+    id: string,
+    input: UpdateOrganisationInput
+  ): Promise<UpdateOrganisationResponse> => {
+    const res = await superAdminApi.patch<UpdateOrganisationResponse>(
+      `/api/v1/super-admin/organisations/${encodeURIComponent(id)}`,
+      input
+    );
+    return res.data;
+  },
+  setActive: async (id: string, active: boolean): Promise<{ id: string; isActive: boolean }> => {
+    const res = await superAdminApi.post<{ id: string; isActive: boolean }>(
+      `/api/v1/super-admin/organisations/${encodeURIComponent(id)}/deactivate`,
+      { active }
     );
     return res.data;
   },

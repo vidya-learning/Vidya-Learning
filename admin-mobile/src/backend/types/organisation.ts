@@ -24,6 +24,7 @@ export const BOARD_OPTIONS: { value: BoardCode; label: string }[] = [
 export interface Organisation {
   id: string;
   orgCode: string;
+  orgDomain: string | null;
   schoolName: string;
   schoolCode: string;
   board: BoardCode | string | null;
@@ -75,6 +76,39 @@ export interface ListOrganisationsResponse {
 
 export interface SuggestShortNameResponse {
   shortName: string;
+  orgDomain: string;
   principalEmail: string;
   available: boolean;
+  reason?: string | null;
+}
+
+export interface UpdateOrganisationInput {
+  schoolName: string;
+  principalName: string;
+  schoolCode: string;
+  board: BoardCode;
+  customBoard?: string;
+  district: string;
+  state: string;
+  mandal: string;
+  address: string;
+  pincode: string;
+  contactEmail: string;
+  contactPhone: string;
+}
+
+export interface GetOrganisationResponse {
+  organisation: Organisation;
+}
+
+export interface UpdateOrganisationResponse {
+  organisation: Organisation;
+}
+
+export interface OrgStatsResponse {
+  organisations: number;
+  users: number;
+  students: number;
+  teachers: number;
+  failedEvents: number;
 }
