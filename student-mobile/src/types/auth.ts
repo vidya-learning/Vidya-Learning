@@ -22,6 +22,22 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+/** POST /api/v1/auth/forgot-password */
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+/** POST /api/v1/auth/reset-password */
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 /** POST /api/v1/auth/refresh */
 export interface RefreshRequest {
   refreshToken: string;

@@ -5,7 +5,7 @@ Standalone NestJS 11 + Fastify 5 backend API and PostgreSQL database engine for 
 ## Setup & Run (Standalone)
 
 ```bash
-cp .env.example .env
+node ../scripts/setup-env.mjs  # shared ../.env and service .env
 npm install
 npm run db:migrate
 npm run db:seed

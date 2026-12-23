@@ -19,12 +19,22 @@ import { StudentRoleGuard } from "./student-role.guard";
 import {
   linkSiblingBodySchema,
   loginBodySchema,
+  forgotPasswordBodySchema,
   refreshBodySchema,
   switchSiblingBodySchema,
   type LinkSiblingBody,
   type LoginBody,
   type RefreshBody,
   type SwitchSiblingBody,
+  resetPasswordBodySchema,
+  type ForgotPasswordBody,
+  type LoginBody,
+  type RefreshBody,
+  type ResetPasswordBody,
+  privacyConsentBodySchema,
+  type PrivacyConsentBody,
+  verifyEmailBodySchema,
+  type VerifyEmailBody,
 } from "./dto/auth.schemas";
 
 
@@ -46,6 +56,36 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginBodySchema)) body: LoginBody
   ) {
     return this.auth.login(body);
+  }
+
+  @Post("forgot-password")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Send a student password reset code",
+    description:
+      "Sends a one-time code to the student email. The same response is returned " +
+      "whether or not the account exists.",
+  })
+  @ApiZodBody(forgotPasswordBodySchema)
+  forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordBodySchema))
+    body: ForgotPasswordBody
+  ) {
+    return this.auth.requestPasswordReset(body);
+  }
+
+  @Post("reset-password")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Reset a student password with an email code",
+    description: "Consumes a single-use code and revokes all existing sessions.",
+  })
+  @ApiZodBody(resetPasswordBodySchema)
+  resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordBodySchema))
+    body: ResetPasswordBody
+  ) {
+    return this.auth.resetPassword(body);
   }
 
   @Post("refresh")
@@ -134,5 +174,21 @@ export class AuthController {
     @Param("studentId") studentId: string
   ) {
     return this.auth.unlinkSibling(req.user!.sub, studentId);
+  @Post("verify-email")
+  @HttpCode(200)
+  @ApiZodBody(verifyEmailBodySchema)
+  verifyEmail(@Body(new ZodValidationPipe(verifyEmailBodySchema)) body: VerifyEmailBody) {
+    return this.auth.verifyEmail(body);
+  }
+
+  @Post("privacy-consent")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiZodBody(privacyConsentBodySchema)
+  recordPrivacyConsent(
+    @Req() req: AuthedRequest,
+    @Body(new ZodValidationPipe(privacyConsentBodySchema)) body: PrivacyConsentBody
+  ) {
+    return this.auth.recordPrivacyConsent(req.user!.sub, body.version);
   }
 }

@@ -207,6 +207,20 @@ export const loginStudent = async (
   };
 };
 
+export const requestStudentPasswordReset = async (email: string): Promise<string> => {
+  const response = await getAuthApi().forgotPassword({ email });
+  return response.message;
+};
+
+export const resetStudentPassword = async (
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<string> => {
+  const response = await getAuthApi().resetPassword({ email, otp, newPassword });
+  return response.message;
+};
+
 /**
  * Exchanges the stored refresh token for a new access/refresh pair
  * (POST /api/v1/auth/refresh). Refresh tokens rotate, so both are persisted.

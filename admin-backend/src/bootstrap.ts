@@ -18,6 +18,7 @@ import {
 } from "./common/uploads";
 import { setupApiDocs } from "./docs";
 import { maxPdfBytes } from "./modules/study-materials/pdf-storage";
+import { registerRequestProtection } from "./common/request-protection";
 
 export type ApiSurface = "student" | "admin" | "combined";
 
@@ -55,6 +56,16 @@ export async function createApiApp(
     app.getHttpAdapter().getInstance(),
     app.get(DbService),
   );
+  registerRequestProtection(app.getHttpAdapter().getInstance());
+  app.getHttpAdapter().getInstance().addHook("onResponse", async (request: any, reply: any) => {
+    request.log.info({
+      event: "http.request",
+      method: request.method,
+      path: request.url.split("?")[0],
+      statusCode: reply.statusCode,
+      durationMs: Date.now() - request.startTime,
+    });
+  });
 
   // Fastify's CORS defaults only allow GET/HEAD/POST. The mobile web build
   // needs DELETE (bookmark removal) and PUT/PATCH (progress/profile updates),

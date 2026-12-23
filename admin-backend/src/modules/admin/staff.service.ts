@@ -5,6 +5,9 @@ import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { AdminAuthService } from "./admin-auth.service";
 import { isStaffRole } from "./staff-role.guard";
 import type { CreateStudentInput, CreateTeacherInput, UpdateStaffProfileInput } from "./dto/staff.schemas";
+import { isPasswordReused } from "../../common/password-policy";
+import { MailerService } from "../../mailer/mailer.service";
+import { createHash, randomInt } from "node:crypto";
 
 type Staff = {
   id: string; role: string; email: string; passwordHash: string;
@@ -17,6 +20,7 @@ export class StaffService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AdminAuthService) private readonly auth: AdminAuthService,
+    @Inject(MailerService) private readonly mailer?: MailerService,
   ) {}
 
   private fail(message: string, status: number): never {
@@ -41,6 +45,17 @@ export class StaffService {
       this.fail("An account with this email already exists.", 409);
     }
     throw error;
+  }
+
+  private async provisionVerification(userId: string, email: string) {
+    if (!this.mailer) return;
+    const otp = String(randomInt(100000, 1000000));
+    await this.db.query(
+      `UPDATE "User" SET "emailOtpHash"=$2, "emailOtpExpiresAt"=$3::timestamp,
+       "emailOtpPurpose"='VERIFY_EMAIL' WHERE "id"=$1`,
+      [userId, createHash("sha256").update(otp).digest("hex"), new Date(Date.now() + 10 * 60_000)]
+    );
+    await this.mailer.sendOtpEmail({ to: email, otp, purpose: "VERIFY_EMAIL" });
   }
 
   async createStudent(actorId: string, input: CreateStudentInput) {
@@ -80,8 +95,8 @@ export class StaffService {
           }
         }
         await client.query(
-          `INSERT INTO "User" ("id", "email", "name", "role", "passwordHash", "emailVerifiedAt", "createdByUserId")
-           VALUES ($1, $2, $3, $4::"UserRole", $5, ${SQL_NOW_UTC}, $6)`,
+           `INSERT INTO "User" ("id", "email", "name", "role", "passwordHash", "createdByUserId")
+            VALUES ($1, $2, $3, $4::"UserRole", $5, $6)`,
           [id, email, input.name, role, passwordHash, actorId],
         );
         if ("grade" in input) {
@@ -103,6 +118,7 @@ export class StaffService {
         }
       });
     } catch (error) { this.conflict(error); }
+    await this.provisionVerification(id, email);
     // Provisioning must never replace the creator's session with the new user's.
     return { user: { id, email, name: input.name, role, schoolId: actor.schoolId, createdByUserId: actorId } };
   }
@@ -116,6 +132,16 @@ export class StaffService {
       }
     }
     const passwordHash = input.newPassword ? await bcrypt.hash(input.newPassword, 10) : null;
+    if (input.newPassword) {
+      const history = typeof (this.db as { query?: unknown }).query === "function"
+        ? await this.db.query<{ passwordHash: string }>(
+        `SELECT "passwordHash" FROM "PasswordHistory" WHERE "userId"=$1 ORDER BY "createdAt" DESC LIMIT 5`, [userId]
+        )
+        : { rows: [] as { passwordHash: string }[] };
+      if (await isPasswordReused(input.newPassword, [user.passwordHash, ...history.rows.map(row => row.passwordHash)])) {
+        this.fail("Choose a password you have not used recently.", 400);
+      }
+    }
     try {
       await this.db.tx(async client => {
         await client.query(
@@ -132,6 +158,10 @@ export class StaffService {
         if (passwordHash) {
           await client.query(`UPDATE "RefreshToken" SET "revokedAt"=${SQL_NOW_UTC}
             WHERE "userId"=$1 AND "revokedAt" IS NULL`, [userId]);
+          await client.query(
+            `INSERT INTO "PasswordHistory" ("id","userId","passwordHash") VALUES ($1,$2,$3)`,
+            [newId(), userId, passwordHash]
+          );
         }
       });
     } catch (error) { this.conflict(error); }

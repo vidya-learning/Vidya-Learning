@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { validPassword, PASSWORD_POLICY_MESSAGE } from "../../../common/password-policy";
 
 const email = z.string().trim().email().max(255).toLowerCase();
-const password = z.string().min(8).max(72)
+const password = z.string().min(10).max(72).refine(validPassword, PASSWORD_POLICY_MESSAGE)
   .refine(value => Buffer.byteLength(value, "utf8") <= 72, "Password must be at most 72 UTF-8 bytes");
 const phone = z.string().trim().max(20)
   .refine(value => !value || /^[+()\d\s-]{6,20}$/.test(value), "Enter a valid phone number");

@@ -9,6 +9,7 @@ import { MAIN_TAB_ID } from './routes';
 import { MainTabs } from './MainTabs';
 
 import { LoginScreen } from '../screens/LoginScreen';
+import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { StudentOnboardingScreen } from '../screens/StudentOnboardingScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -47,11 +48,18 @@ export const RootNavigator: React.FC = () => {
           options={{ animation: 'none' }}
         />
       ) : !isAuthenticated ? (
-        <Stack.Screen
-          name="Login"
-          component={LoginScreen}
-          options={{ animation: 'fade' }}
-        />
+        <>
+          <Stack.Screen
+            name="Login"
+            component={LoginScreen}
+            options={{ animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="ForgotPassword"
+            component={ForgotPasswordScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+        </>
       ) : needsOnboarding ? (
         <Stack.Screen
           name="StudentOnboarding"
