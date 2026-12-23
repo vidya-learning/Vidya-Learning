@@ -32,6 +32,37 @@ admin-mobile/   Expo admin/principal/teacher application
 
 Node.js and PostgreSQL are not required on the host for the Docker workflow.
 
+## Environment setup
+
+From the repository root, run `node scripts/setup-env.mjs` (Node 22 recommended).
+It creates missing `.env` files, generates random JWT and gRPC secrets for a
+new root file, and leaves existing files unchanged. For existing installations,
+compare each file with its `.env.example` and add any missing settings manually.
+Only the templates belong in Git.
+
+| File | Settings |
+| --- | --- |
+| `.env` | PostgreSQL, JWT, gRPC, CORS, SMTP, upload limits and Compose ports/URLs |
+| `student-backend/.env` | Content service mode, uploads and support contacts |
+| `admin-backend/.env` | Progress service mode, uploads and super admin credentials |
+| `student-web/.env` | Public `VITE_API_BASE_URL` and optional support URL |
+| `student-mobile/.env`, `admin-mobile/.env` | Public `EXPO_PUBLIC_API_URL` for each app |
+
+For native development, start each service from its folder. Backend process
+variables take precedence over root settings, followed by service settings.
+Keep shared keys in the root only. If you change an API port, update the
+corresponding native client URLs. Never put secrets in Expo or Vite variables.
+
+Docker Compose 2.24+ reads the root settings and optional backend files.
+Compose clients use `STUDENT_PUBLIC_API_URL` and `ADMIN_PUBLIC_API_URL` from the
+root, defaulting to localhost on the selected API ports. Rebuild the web image
+after changing its URL. Compose uses its own PostgreSQL service; keep external
+`DATABASE_URL` out of backend files when using this stack.
+
+Defaults are for development. Before deployment set private database and
+operator credentials, restrict CORS, and configure SMTP (blank host logs OTPs).
+Never use the fallback credentials or signing key in production.
+
 ## Docker setup
 
 The complete local stack runs in Docker:
@@ -227,7 +258,7 @@ npm run build
 
 ### `ECONNREFUSED 127.0.0.1:5432`
 
-PostgreSQL is not running on the configured port. Start PostgreSQL or update `student-backend/.env` to the actual local port, then rerun:
+PostgreSQL is not running on the configured port. Start PostgreSQL or update `DB_PORT` in the root `.env` to the actual local port, then rerun:
 
 ```powershell
 npm run db:migrate
