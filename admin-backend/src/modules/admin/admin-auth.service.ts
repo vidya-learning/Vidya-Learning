@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import bcrypt from "bcrypt";
 import { ManagementService } from "../management/management.service";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { newId } from "../../common/ids";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { hashRefreshToken } from "../auth/auth.service";
@@ -263,6 +263,20 @@ export class AdminAuthService {
       refreshToken,
       user: this.toUserDto(full),
     };
+  }
+
+  async verifyEmail(input: { email: string; otp: string }) {
+    const email = normalizeEmail(input.email);
+    const result = await this.db.queryOne<{ id: string }>(
+      `UPDATE "User" SET "emailVerifiedAt"=${SQL_NOW_UTC}, "emailOtpHash"=NULL,
+       "emailOtpExpiresAt"=NULL, "emailOtpPurpose"=NULL
+       WHERE "email"=$1 AND "role" IN ('ADMIN','TEACHER')
+       AND "emailOtpPurpose"='VERIFY_EMAIL' AND "emailOtpHash"=$2
+       AND "emailOtpExpiresAt">${SQL_NOW_UTC} RETURNING "id"`,
+      [email, createHash("sha256").update(input.otp).digest("hex")]
+    );
+    if (!result) this.fail("Invalid or expired verification code", 400);
+    return { success: true, message: "Email verified successfully." };
   }
 
   /** Rotate a refresh token and re-issue an admin access token. */

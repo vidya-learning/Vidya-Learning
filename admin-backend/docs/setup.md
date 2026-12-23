@@ -7,11 +7,11 @@
 
 ## First-Time Local Setup
 
-1. Create `.env` from the template:
+1. Create shared `../.env` and service `.env` files from the backend directory:
    ```bash
-   cp .env.example .env
+   node ../scripts/setup-env.mjs
    ```
-2. Ensure PostgreSQL has the `vidya` role and `vidya` database matching `.env`:
+2. Ensure PostgreSQL has the `vidya` role and `vidya` database matching `../.env`:
    ```sql
    CREATE USER vidya WITH PASSWORD 'vidya' CREATEDB;
    CREATE DATABASE vidya OWNER vidya;

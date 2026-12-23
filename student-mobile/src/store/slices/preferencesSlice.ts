@@ -5,6 +5,7 @@ export const PREFERENCES_STORAGE_KEY = '@vidya_user_preferences';
 
 export type FontSizePreference = 'small' | 'medium' | 'large';
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type LanguagePreference = 'en' | 'te' | 'hi';
 
 export interface PreferencesState {
   theme: ThemePreference;
@@ -14,6 +15,7 @@ export interface PreferencesState {
   hapticsEnabled: boolean;
   readingGuideEnabled: boolean;
   playbackSpeed: number;
+  language: LanguagePreference;
   loading: boolean;
 }
 
@@ -25,6 +27,7 @@ const initialState: PreferencesState = {
   hapticsEnabled: true,
   readingGuideEnabled: false,
   playbackSpeed: 1.0,
+  language: 'en',
   loading: false,
 };
 
@@ -59,6 +62,7 @@ const persistPreferences = async (state: PreferencesState) => {
       hapticsEnabled: state.hapticsEnabled,
       readingGuideEnabled: state.readingGuideEnabled,
       playbackSpeed: state.playbackSpeed,
+      language: state.language,
     };
     await AsyncStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(toStore));
   } catch {
@@ -93,6 +97,10 @@ const preferencesSlice = createSlice({
     },
     setPlaybackSpeed: (state, action: PayloadAction<number>) => {
       state.playbackSpeed = action.payload;
+      void persistPreferences(state);
+    },
+    setLanguage: (state, action: PayloadAction<LanguagePreference>) => {
+      state.language = action.payload;
       void persistPreferences(state);
     },
     resetPreferences: () => {

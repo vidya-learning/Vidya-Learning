@@ -4,14 +4,22 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpErrorFilter.name);
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<FastifyReply>();
+    if (!(exception instanceof HttpException) || exception.getStatus() >= 500) {
+      this.logger.error({
+        event: "http.exception",
+        error: exception instanceof Error ? exception.message : String(exception),
+      });
+    }
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();

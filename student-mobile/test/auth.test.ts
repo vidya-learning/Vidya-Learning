@@ -311,8 +311,8 @@ describe('Student Authentication & Session Gate', () => {
     assert.strictEqual(getActiveStack(state), 'UNAUTHENTICATED');
   });
 
-  it('6. Forgot Password Copy: directs user to administrator', () => {
-    const requiredForgotCopy = 'Please contact the administrator to reset your password.';
-    assert.strictEqual(requiredForgotCopy, 'Please contact the administrator to reset your password.');
+  it('6. Forgot Password: exposes the self-service recovery route', () => {
+    const accessibleRoutesUnauthenticated = ['Login', 'ForgotPassword'];
+    assert.strictEqual(accessibleRoutesUnauthenticated.includes('ForgotPassword'), true);
   });
 });

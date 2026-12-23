@@ -41,6 +41,10 @@ jobs:
         working-directory: student-backend
         run: npm run typecheck
 
+      - name: Validate database migrations
+        working-directory: student-backend
+        run: npm run db:check
+
       - name: Test
         working-directory: student-backend
         run: npm test
