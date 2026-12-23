@@ -174,6 +174,7 @@ type SeedStudent = {
   schoolId: string;
   isOnboarded: boolean;
   language: "en" | "te";
+  parentPhone?: string;
 };
 
 const SEED_STUDENTS: SeedStudent[] = [
@@ -189,6 +190,21 @@ const SEED_STUDENTS: SeedStudent[] = [
     schoolId: "school-vzg-001",
     isOnboarded: true,
     language: "en",
+    parentPhone: "9848000001",
+  },
+  {
+    email: "diya.student@vidya.test",
+    firstName: "Diya",
+    lastName: "Student",
+    gender: "FEMALE",
+    dob: "2014-04-10",
+    activeClassId: "class-6",
+    grade: "6",
+    streakDays: 7,
+    schoolId: "school-vzg-001",
+    isOnboarded: true,
+    language: "en",
+    parentPhone: "9848000001",
   },
   {
     email: "ananya.reddy@vidya.test",
@@ -445,7 +461,7 @@ async function seedStudentProfiles(
         onboarded ? `ADM-2026-${String(idx).padStart(4, "0")}` : null,
         onboarded ? `${p.lastName} Sr.` : null,
         onboarded ? `Mrs. ${p.lastName}` : null,
-        onboarded ? `98480000${String(idx).padStart(2, "0")}` : null,
+        onboarded ? p.parentPhone ?? `98480000${String(idx).padStart(2, "0")}` : null,
         onboarded ? `98490000${String(idx).padStart(2, "0")}` : null,
         p.language,
         onboarded,
@@ -763,6 +779,30 @@ async function seedAttendance(
   console.log(`Seeded attendance records: ${count}`);
 }
 
+async function seedSiblingLinks(
+  db: PoolClient,
+  students: { user: SeedUser; profile: SeedStudent }[]
+) {
+  const siblings = students.filter(
+    (s) =>
+      s.profile.email === "student@vidya.test" ||
+      s.profile.email === "diya.student@vidya.test"
+  );
+  if (siblings.length < 2) return;
+
+  for (const { user, profile } of siblings) {
+    await db.query(
+      `INSERT INTO student_family_links (id, family_id, student_id, parent_phone)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (student_id) DO UPDATE SET
+         family_id = EXCLUDED.family_id,
+         parent_phone = EXCLUDED.parent_phone`,
+      [newId(), "family-demo-001", user.id, profile.parentPhone ?? "9848000001"]
+    );
+  }
+  console.log(`Seeded demo sibling links: ${siblings.length}`);
+}
+
 async function main() {
   const db = await pool.connect();
   try {
@@ -773,6 +813,7 @@ async function main() {
     const students = await seedUsers(db);
     await seedCurriculum(db);
     await seedStudentProfiles(db, students);
+    await seedSiblingLinks(db, students);
     await seedNotifications(db, students);
     await seedChapterProgress(db, students);
     await seedAttendance(db, students, teacher.id);

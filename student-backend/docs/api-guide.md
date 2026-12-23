@@ -13,6 +13,11 @@ When running locally (`npm run dev` or `npm start`), interactive API documentati
 2. **Access Token**: Include `Authorization: Bearer <accessToken>` on protected routes (default TTL `15m`).
 3. **Refresh Token**: Rotate expired access tokens via `POST /api/v1/auth/refresh` (default TTL `30d`).
 4. **Logout**: Revoke refresh session via `POST /api/v1/auth/logout`.
+5. **Sibling Switcher (Parent multi-child phone)**:
+   - `GET /api/v1/auth/siblings`: lists children linked in the same family (`student_family_links`).
+   - `POST /api/v1/auth/link-sibling`: verifies another child's email & password once, links both accounts under one family, and switches to that child.
+   - `POST /api/v1/auth/switch-sibling`: issues a fresh session for a linked child on the same phone (`403` if unlinked).
+   - `DELETE /api/v1/auth/siblings/:studentId`: unlinks a non-active child from the family switcher.
 
 ## Admin Authentication Flow
 
@@ -107,7 +112,8 @@ After `npm run db:seed`:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Student | `student@vidya.test` | `StudentDemo1!` |
+| Student (Class 8) | `student@vidya.test` | `StudentDemo1!` |
+| Student Sibling (Class 6) | `diya.student@vidya.test` | `StudentDemo1!` |
 | Principal (admin) | `principal@vidya.test` | `PrincipalDemo1!` |
 | Teacher (faculty) | `teacher@vidya.test` | `TeacherDemo1!` |
 

@@ -13,7 +13,7 @@ import { normalizeBookmark } from '../../services/profileMapper';
 
 import { BookmarkItem, BookmarkType, ChapterProgress } from '../../types/curriculum';
 
-import { logoutUserThunk, forceLogout } from './authSlice';
+import { logoutUserThunk, forceLogout, switchSiblingThunk, linkSiblingThunk } from './authSlice';
 
 import type { RootState } from '../index';
 
@@ -626,6 +626,20 @@ const progressSlice = createSlice({
       state.progressMap = {};
       state.overallPercent = 0;
       state.loading = false;
+      state.error = null;
+      resetBookmarks(state);
+    });
+    builder.addCase(switchSiblingThunk.fulfilled, (state) => {
+      state.progressMap = {};
+      state.overallPercent = 0;
+      state.loading = true;
+      state.error = null;
+      resetBookmarks(state);
+    });
+    builder.addCase(linkSiblingThunk.fulfilled, (state) => {
+      state.progressMap = {};
+      state.overallPercent = 0;
+      state.loading = true;
       state.error = null;
       resetBookmarks(state);
     });

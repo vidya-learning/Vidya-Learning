@@ -2,12 +2,14 @@ import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   authApi,
+  getApiErrorMessage,
   setApiAccessToken,
   AUTH_TOKEN_KEY,
   AUTH_REFRESH_TOKEN_KEY,
   AUTH_USER_KEY,
 } from '../../services/apiClient';
 import { clearBookmarkCaches } from '../../services/bookmarkCache';
+import type { SiblingProfile, SwitchSiblingResponse } from '../../types/auth';
 
 export interface AuthUserState {
   id: string;
@@ -20,6 +22,8 @@ export interface AuthState {
   user: AuthUserState | null;
   token: string | null;
   refreshToken: string | null;
+  siblings: SiblingProfile[];
+  switchingSibling: boolean;
   isAuthenticated: boolean;
   isOnboarded: boolean;
   loading: boolean;
@@ -30,6 +34,8 @@ const initialState: AuthState = {
   user: null,
   token: null,
   refreshToken: null,
+  siblings: [],
+  switchingSibling: false,
   isAuthenticated: false,
   isOnboarded: false,
   loading: true,
@@ -161,6 +167,82 @@ export const checkSessionThunk = createAsyncThunk(
   }
 );
 
+async function persistSwitchedSession(res: SwitchSiblingResponse) {
+  const stored: StoredAuthUser = {
+    id: res.user.id,
+    email: res.user.email,
+    role: 'STUDENT',
+    isOnboarded: !!res.isOnboarded,
+  };
+  await AsyncStorage.multiRemove([
+    '@vidya_user_profile',
+    '@vidya_chapter_progress',
+    '@vidya_study_goal',
+  ]);
+  await clearBookmarkCaches();
+  await AsyncStorage.setItem(AUTH_TOKEN_KEY, res.accessToken);
+  if (res.refreshToken) {
+    await AsyncStorage.setItem(AUTH_REFRESH_TOKEN_KEY, res.refreshToken);
+  }
+  await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(stored));
+  setApiAccessToken(res.accessToken);
+  return {
+    accessToken: res.accessToken,
+    refreshToken: res.refreshToken,
+    user: stored,
+    isOnboarded: !!res.isOnboarded,
+    siblings: res.siblings || [],
+  };
+}
+
+export const fetchSiblingsThunk = createAsyncThunk<SiblingProfile[]>(
+  'auth/fetchSiblings',
+  async () => {
+    const res = await authApi.siblings();
+    return Array.isArray(res?.siblings) ? res.siblings : [];
+  }
+);
+
+export const switchSiblingThunk = createAsyncThunk(
+  'auth/switchSibling',
+  async (studentId: string, { rejectWithValue }) => {
+    try {
+      const currentRefresh = await AsyncStorage.getItem(AUTH_REFRESH_TOKEN_KEY);
+      const res = (await authApi.switchSibling(
+        studentId,
+        currentRefresh || undefined
+      )) as SwitchSiblingResponse;
+      return await persistSwitchedSession(res);
+    } catch (err) {
+      return rejectWithValue(getApiErrorMessage(err, 'Could not switch child account.'));
+    }
+  }
+);
+
+export const linkSiblingThunk = createAsyncThunk(
+  'auth/linkSibling',
+  async ({ email, pass }: { email: string; pass: string }, { rejectWithValue }) => {
+    try {
+      const res = (await authApi.linkSibling(email, pass)) as SwitchSiblingResponse;
+      return await persistSwitchedSession(res);
+    } catch (err) {
+      return rejectWithValue(getApiErrorMessage(err, 'Could not link child account.'));
+    }
+  }
+);
+
+export const unlinkSiblingThunk = createAsyncThunk<SiblingProfile[], string>(
+  'auth/unlinkSibling',
+  async (studentId: string, { rejectWithValue }) => {
+    try {
+      const res = await authApi.unlinkSibling(studentId);
+      return Array.isArray(res?.siblings) ? res.siblings : [];
+    } catch (err) {
+      return rejectWithValue(getApiErrorMessage(err, 'Could not remove child from list.'));
+    }
+  }
+);
+
 export const logoutUserThunk = createAsyncThunk('auth/logoutUser', async () => {
   try {
     const refreshToken = await AsyncStorage.getItem(AUTH_REFRESH_TOKEN_KEY);
@@ -200,6 +282,8 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       state.refreshToken = null;
+      state.siblings = [];
+      state.switchingSibling = false;
       state.isOnboarded = false;
       state.loading = false;
       state.error = null;
@@ -252,12 +336,60 @@ const authSlice = createSlice({
       state.user = null;
     });
 
+    builder.addCase(fetchSiblingsThunk.fulfilled, (state, action) => {
+      state.siblings = action.payload;
+    });
+
+    builder.addCase(unlinkSiblingThunk.fulfilled, (state, action) => {
+      state.siblings = action.payload;
+    });
+
+    builder.addCase(switchSiblingThunk.pending, (state) => {
+      state.switchingSibling = true;
+      state.error = null;
+    });
+    builder.addCase(switchSiblingThunk.fulfilled, (state, action) => {
+      state.switchingSibling = false;
+      state.isAuthenticated = true;
+      state.token = action.payload.accessToken;
+      state.refreshToken = action.payload.refreshToken;
+      state.user = action.payload.user;
+      state.isOnboarded = action.payload.isOnboarded;
+      state.siblings = action.payload.siblings;
+      state.error = null;
+    });
+    builder.addCase(switchSiblingThunk.rejected, (state, action) => {
+      state.switchingSibling = false;
+      state.error = (action.payload as string) || 'Could not switch child';
+    });
+
+    builder.addCase(linkSiblingThunk.pending, (state) => {
+      state.switchingSibling = true;
+      state.error = null;
+    });
+    builder.addCase(linkSiblingThunk.fulfilled, (state, action) => {
+      state.switchingSibling = false;
+      state.isAuthenticated = true;
+      state.token = action.payload.accessToken;
+      state.refreshToken = action.payload.refreshToken;
+      state.user = action.payload.user;
+      state.isOnboarded = action.payload.isOnboarded;
+      state.siblings = action.payload.siblings;
+      state.error = null;
+    });
+    builder.addCase(linkSiblingThunk.rejected, (state, action) => {
+      state.switchingSibling = false;
+      state.error = (action.payload as string) || 'Could not link child';
+    });
+
     // logout
     builder.addCase(logoutUserThunk.pending, (state) => {
       state.isAuthenticated = false;
       state.user = null;
       state.token = null;
       state.refreshToken = null;
+      state.siblings = [];
+      state.switchingSibling = false;
       state.isOnboarded = false;
       state.loading = false;
       state.error = null;
@@ -267,6 +399,8 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       state.refreshToken = null;
+      state.siblings = [];
+      state.switchingSibling = false;
       state.isOnboarded = false;
       state.loading = false;
       state.error = null;
@@ -276,6 +410,8 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       state.refreshToken = null;
+      state.siblings = [];
+      state.switchingSibling = false;
       state.isOnboarded = false;
       state.loading = false;
       state.error = null;
