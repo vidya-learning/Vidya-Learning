@@ -4,6 +4,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ProtectedRoute } from './ProtectedRoute';
+import { useAuth } from '../hooks/useAuth';
 
 const StudentOnboardingPage = lazy(() => import('../pages/StudentOnboardingPage').then(m => ({ default: m.StudentOnboardingPage })));
 const DashboardPage = lazy(() => import('../pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -20,6 +21,9 @@ const ContactPage = lazy(() => import('../pages/ContactPage').then(m => ({ defau
 const StudyMaterialsPage = lazy(() => import('../pages/StudyMaterialsPage').then(m => ({ default: m.StudyMaterialsPage })));
 
 export function AppRouter() {
+  const { user } = useAuth();
+  const sessionKey = user?.id || 'guest';
+
   return (
     <Suspense fallback={<div role="status" className="p-8 text-center">Loading page…</div>}>
     <Routes>
@@ -33,7 +37,7 @@ export function AppRouter() {
           path="/onboarding"
           element={
             <ProtectedRoute>
-              <StudentOnboardingPage />
+              <StudentOnboardingPage key={sessionKey} />
             </ProtectedRoute>
           }
         />
@@ -42,7 +46,7 @@ export function AppRouter() {
         <Route
           element={
             <ProtectedRoute>
-              <AppLayout />
+              <AppLayout key={sessionKey} />
             </ProtectedRoute>
           }
         >

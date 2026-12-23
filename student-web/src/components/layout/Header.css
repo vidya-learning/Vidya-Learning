@@ -251,6 +251,31 @@
   margin: 4px 6px;
 }
 
+.menuSectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.menuItemActiveChild {
+  background-color: var(--pale-peach);
+  color: var(--primary);
+  justify-content: space-between;
+}
+
+.childItemText {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .menuItemDanger {
   color: #c53030;
 }

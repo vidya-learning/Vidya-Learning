@@ -1,43 +1,45 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
+  Param,
   Post,
   Req,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { ApiZodBody } from "../../common/zod-openapi";
+import { ApiPathParam, ApiZodBody } from "../../common/zod-openapi";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard, type AuthedRequest } from "./jwt.guard";
+import { StudentRoleGuard } from "./student-role.guard";
 import {
-  loginBodySchema,
-  forgotPasswordBodySchema,
-  refreshBodySchema,
-  resetPasswordBodySchema,
   type ForgotPasswordBody,
+  type LinkSiblingBody,
   type LoginBody,
+  type PrivacyConsentBody,
   type RefreshBody,
   type ResetPasswordBody,
-  privacyConsentBodySchema,
-  type PrivacyConsentBody,
-  verifyEmailBodySchema,
+  type SwitchSiblingBody,
   type VerifyEmailBody,
+  linkSiblingBodySchema,
+  loginBodySchema,
+  forgotPasswordBodySchema,
+  privacyConsentBodySchema,
+  refreshBodySchema,
+  resetPasswordBodySchema,
+  switchSiblingBodySchema,
+  verifyEmailBodySchema,
 } from "./dto/auth.schemas";
 
-/**
- * Student-facing auth under `/api/v1/auth`.
- *
- * Students do NOT self-register. Accounts are provisioned by the school.
- * Access tokens are short-lived (15m); refresh tokens (30d) rotate on use.
- */
+
 @ApiTags("auth")
 @Controller("api/v1/auth")
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(@Inject(AuthService) private readonly auth: AuthService) { }
 
   @Post("login")
   @HttpCode(200)
@@ -118,6 +120,58 @@ export class AuthController {
   })
   me(@Req() req: AuthedRequest) {
     return this.auth.me(req.user!.sub);
+  }
+
+  @Get("siblings")
+  @UseGuards(JwtAuthGuard, StudentRoleGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "List children linked to the same parent phone / family",
+  })
+  siblings(@Req() req: AuthedRequest) {
+    return this.auth.listSiblings(req.user!.sub);
+  }
+
+  @Post("link-sibling")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, StudentRoleGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Verify another child's credentials once, link to family, and switch to them",
+  })
+  @ApiZodBody(linkSiblingBodySchema)
+  linkSibling(
+    @Req() req: AuthedRequest,
+    @Body(new ZodValidationPipe(linkSiblingBodySchema)) body: LinkSiblingBody
+  ) {
+    return this.auth.linkSibling(req.user!.sub, body);
+  }
+
+  @Post("switch-sibling")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, StudentRoleGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Switch active child session on a shared parent device",
+  })
+  @ApiZodBody(switchSiblingBodySchema)
+  switchSibling(
+    @Req() req: AuthedRequest,
+    @Body(new ZodValidationPipe(switchSiblingBodySchema)) body: SwitchSiblingBody
+  ) {
+    return this.auth.switchSibling(req.user!.sub, body);
+  }
+
+  @Delete("siblings/:studentId")
+  @UseGuards(JwtAuthGuard, StudentRoleGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Unlink a sibling from this family switcher" })
+  @ApiPathParam("studentId", { description: "Student user id" })
+  unlinkSibling(
+    @Req() req: AuthedRequest,
+    @Param("studentId") studentId: string
+  ) {
+    return this.auth.unlinkSibling(req.user!.sub, studentId);
   }
 
   @Post("verify-email")

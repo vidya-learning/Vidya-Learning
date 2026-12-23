@@ -7,7 +7,7 @@ import {
   resolveAvatarUrl,
 } from '../../services/profileMapper';
 import { UserProfile } from '../../types/curriculum';
-import { logoutUserThunk, forceLogout } from './authSlice';
+import { logoutUserThunk, forceLogout, switchSiblingThunk, linkSiblingThunk } from './authSlice';
 
 const USER_PROFILE_STORAGE_KEY = '@vidya_user_profile';
 
@@ -294,6 +294,18 @@ const studentSlice = createSlice({
       state.profile = null;
       state.schools = [];
       state.loading = false;
+      state.saving = false;
+      state.error = null;
+    });
+    builder.addCase(switchSiblingThunk.fulfilled, (state) => {
+      state.profile = null;
+      state.loading = true;
+      state.saving = false;
+      state.error = null;
+    });
+    builder.addCase(linkSiblingThunk.fulfilled, (state) => {
+      state.profile = null;
+      state.loading = true;
       state.saving = false;
       state.error = null;
     });

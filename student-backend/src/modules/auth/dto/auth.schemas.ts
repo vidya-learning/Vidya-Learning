@@ -2,19 +2,26 @@ import { z } from "zod";
 import { validPassword, PASSWORD_POLICY_MESSAGE } from "../../../common/password-policy";
 const password = z.string().min(10).max(72).refine(validPassword, PASSWORD_POLICY_MESSAGE);
 
-/** Student login body. `email` is the provisioned login id (not self-registered). */
 export const loginBodySchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(128),
 });
 
-/** Body shared by POST /auth/refresh and POST /auth/logout. */
 export const refreshBodySchema = z.object({
   refreshToken: z.string().trim().min(1).max(512),
 });
 
+export const linkSiblingBodySchema = loginBodySchema;
+
+export const switchSiblingBodySchema = z.object({
+  studentId: z.string().trim().min(1).max(120),
+  refreshToken: z.string().trim().min(1).max(512).optional(),
+});
+
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type RefreshBody = z.infer<typeof refreshBodySchema>;
+export type LinkSiblingBody = z.infer<typeof linkSiblingBodySchema>;
+export type SwitchSiblingBody = z.infer<typeof switchSiblingBodySchema>;
 
 export const forgotPasswordBodySchema = z.object({
   email: z.string().trim().email().max(255),
