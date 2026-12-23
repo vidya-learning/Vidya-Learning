@@ -4,6 +4,7 @@ import { AccessService } from "../src/modules/management/access.service";
 import { ManagementService } from "../src/modules/management/management.service";
 import { DbService } from "../src/db/db.service";
 import { resetPasswordSchema, updateAccountSchema } from "../src/modules/management/dto/management.schemas";
+import { AdminRoleGuard } from "../src/modules/admin/admin-role.guard";
 
 describe("management access boundaries", () => {
   const payload = { sub: "student-1", email: "s@example.test", role: "STUDENT" as const };
@@ -40,5 +41,11 @@ describe("management access boundaries", () => {
     expect(updateAccountSchema.safeParse({ role: "ADMIN" }).success).toBe(false);
     expect(updateAccountSchema.safeParse({ schoolId: "other" }).success).toBe(false);
     expect(resetPasswordSchema.safeParse({ password: "short" }).success).toBe(false);
+  });
+  it("rejects a platform role from the school admin guard", () => {
+    const context = {
+      switchToHttp: () => ({ getRequest: () => ({ user: { role: "SUPER_ADMIN" } }) }),
+    } as never;
+    expect(() => new AdminRoleGuard().canActivate(context)).toThrow();
   });
 });

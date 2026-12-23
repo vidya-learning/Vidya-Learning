@@ -1,4 +1,4 @@
--- 013_organisations: extend School for Super Admin-managed organisation records.
+-- 013_organisations: add organisation metadata to School records.
 -- Adds an internal organisation code (ORG000001), board, principal/contact details.
 -- Idempotent: safe to re-run.
 

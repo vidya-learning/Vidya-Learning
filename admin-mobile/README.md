@@ -7,9 +7,6 @@ Expo / React Native admin app for **Admins / Principals**. Shares the student ap
 - **Admin signup** — registers a school/organisation and creates its first `ADMIN` account.
 - **Admin signin** — email/password login, rotating refresh tokens, persisted session.
 - **Admin dashboard** — organisation snapshot with placeholders for student/faculty/result/announcement actions (next iterations).
-- **Super Admin console** - separate sign-in for the single platform operator (hard-coded, env-overridable account). It sits above organisations. The Super Admin never takes part in school activity; each organisation's principal runs its students, faculty and results.
-  - **Create Organisation** (all fields required): full school name, short name (2-8 chars, `a-z0-9`, auto-suggested from school name and checked for availability; editable) used as the principal login id, principal name, school code, board (select **Other** to enter a custom board), district, state, mandal/block, address, pincode, contact email, contact phone.
-  - On create the backend assigns an internal `orgCode` (`ORG000001` format) and provisions the principal `ADMIN` account. The console shows the credentials to hand over: **User ID** `principal@<shortName>.org` and a one-time **temporary password** (principal signs in via the normal org sign-in and should change password after first login).
 
 ## Run
 
@@ -23,14 +20,11 @@ npm test               # auth/session regression tests
 npm run lint
 ```
 
-API: `/api/v1/admin/auth/{signup,login,refresh,logout,me}` for organisations and
-`/api/v1/super-admin/auth/{login,me}` for the platform console (see `admin-backend/docs/api-guide.md`).
+API: `/api/v1/admin/auth/{signup,login,refresh,logout,me}` for organisations.
+
 
 Demo principal (after `npm run db:seed` in `student-backend/`): `principal@vidya.test` / `PrincipalDemo1!`.
 
-Super Admin defaults (override with `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in the API
-environment): `superadmin@vidya.app` / `SuperAdmin@123`. Open it from
-**Organisation sign in → Super Admin console**.
 
 ## Structure
 
@@ -62,20 +56,16 @@ App.tsx                             fonts, phone frame, providers
 src/frontend/                       presentation only
   navigation/RootNavigator.tsx      auth-gated stack
   navigation/types.ts               screen param list
-  screens/                          login, signup, dashboard, super admin console
+  screens/                          login, signup, dashboard
   components/                       BrandMark, FormField
   constants/colors.ts               design tokens
 
 src/backend/                        data, state and API access
   api/apiClient.ts                  axios instance + token refresh + endpoints
-  api/superAdminClient.ts           separate axios client for the platform console
   hooks/useAdminAuth.tsx            auth context consumed by screens
-  hooks/useSuperAdminAuth.tsx       super admin auth context
   store/index.ts                    Redux Toolkit store
   store/slices/adminAuthSlice.ts    session, profile and status state
-  store/slices/superAdminAuthSlice.ts  platform-owner session state
   types/auth.ts                     request/response types shared with the API
-  types/superAdmin.ts               super admin request/response types
 
 assets/                             logo and static files
 ```

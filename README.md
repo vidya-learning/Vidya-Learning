@@ -125,8 +125,10 @@ docker compose down -v --remove-orphans
 | PostgreSQL | `5432` | `5432` |
 | Student REST API | `4000` | `4000` |
 | Admin REST API | `4100` | `4100` |
+| Platform REST API | `4101` | `4101` |
 | Student Expo web | `8081` | `8081` |
 | Admin Expo web | `8083` | `8083` |
+| Platform Expo web | `8084` | `8084` |
 | Student web | `5174` | `80` |
 
 Health checks:
@@ -134,6 +136,7 @@ Health checks:
 ```text
 http://localhost:4000/health
 http://localhost:4100/health
+http://localhost:4101/health
 ```
 
 Swagger:
@@ -141,6 +144,7 @@ Swagger:
 ```text
 http://localhost:4000/docs
 http://localhost:4100/docs
+http://localhost:4101/docs
 ```
 
 The Docker database uses the `vidya-postgres-data` volume, so data survives `make down`. `make clean` deletes it and the next `make init` creates a fresh database.
@@ -155,7 +159,7 @@ Run `npm run db:seed` in `student-backend/` (the migration/seed owner) first.
 | Student not onboarded | `meera.iyer@vidya.test` | `StudentDemo1!` | Onboarding flow |
 | Principal/admin | `principal@vidya.test` | `PrincipalDemo1!` | Admin dashboard and management |
 | Teacher | `teacher@vidya.test` | `TeacherDemo1!` | Teacher workspace |
-| Super admin | `superadmin@vidya.app` | `SuperAdmin@123` | Platform console |
+| Platform operator | Configure `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in the platform API | Platform console |
 
 The seed is idempotent and can be run again to restore demo data.
 

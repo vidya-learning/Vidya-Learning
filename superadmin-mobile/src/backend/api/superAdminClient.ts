@@ -1,6 +1,5 @@
-import { create } from 'axios';
+import { create, isAxiosError } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getApiBaseUrl, getApiErrorMessage } from './apiClient';
 import type {
   SuperAdminAuthResponse,
   SuperAdminLoginInput,
@@ -20,6 +19,17 @@ import type {
 export const SUPER_ADMIN_TOKEN_KEY = '@vidya_super_admin_token';
 export const SUPER_ADMIN_USER_KEY = '@vidya_super_admin_user';
 
+export const getSuperAdminErrorMessage = (
+  error: unknown,
+  fallback = 'Something went wrong. Please try again.'
+): string => {
+  if (isAxiosError(error)) {
+    const data = error.response?.data as { error?: string; message?: string } | undefined;
+    return data?.error ?? data?.message ?? fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
 /**
  * Dedicated client for the platform console.
  *
@@ -28,7 +38,7 @@ export const SUPER_ADMIN_USER_KEY = '@vidya_super_admin_user';
  * sign-in screen instead of trying to rotate an admin session.
  */
 export const superAdminApi = create({
-  baseURL: getApiBaseUrl(),
+  baseURL: process.env.EXPO_PUBLIC_API_URL?.trim() || 'http://localhost:4101',
   timeout: 15000,
   headers: {
     Accept: 'application/json',
@@ -63,10 +73,7 @@ superAdminApi.interceptors.request.use(async (config) => {
   return config;
 });
 
-export const getSuperAdminErrorMessage = (
-  error: unknown,
-  fallback = 'Something went wrong. Please try again.'
-): string => getApiErrorMessage(error, fallback);
+
 
 export const superAdminAuthApi = {
   login: async (input: SuperAdminLoginInput): Promise<SuperAdminAuthResponse> => {

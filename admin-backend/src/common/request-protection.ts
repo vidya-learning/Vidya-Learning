@@ -10,7 +10,7 @@ export function registerRequestProtection(fastify: FastifyInstance): void {
   fastify.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
     (request as FastifyRequest & { startTime?: number }).startTime = Date.now();
     const path = request.url.split("?")[0];
-    const authRoute = /\/(auth|admin\/auth|super-admin\/auth)\//.test(path);
+    const authRoute = /\/(auth|admin\/auth)\//.test(path);
     const key = `${request.ip}:${authRoute ? "auth" : "api"}`;
     const now = Date.now();
     const current = buckets.get(key);

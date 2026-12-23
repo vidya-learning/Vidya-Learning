@@ -40,7 +40,7 @@ export const refreshTokenTtlMs = (config?: ConfigService): number => {
   return effective * 24 * 60 * 60 * 1000;
 };
 
-/** Sign an access token with an explicit lifetime (used by the long-lived super-admin session). */
+/** Sign an access token with an explicit lifetime. */
 export const signAccessTokenWithTtl = (
   payload: JwtPayload,
   ttl: string | number,

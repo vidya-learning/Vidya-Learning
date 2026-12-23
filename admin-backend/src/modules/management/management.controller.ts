@@ -1,17 +1,18 @@
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard, type AuthedRequest } from "../auth/jwt.guard";
+import { AdminRoleGuard } from "../admin/admin-role.guard";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { ManagementService } from "./management.service";
 import { accountQuerySchema, assignmentSchema, createClassSchema, createSectionSchema, createSubjectSchema,
-  eventQuerySchema, resetPasswordSchema, settingsSchema, updateAccountSchema, updateClassSchema,
+  resetPasswordSchema, updateAccountSchema, updateClassSchema,
   updateSchoolSchema, updateSubjectSchema,
   type AccountQuery, type AccountUpdate, type AssignmentInput, type CreateClassInput, type CreateSectionInput,
   type CreateSubjectInput, type UpdateClassInput, type UpdateSchoolInput, type UpdateSubjectInput } from "./dto/management.schemas";
 
 @ApiTags("management")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, AdminRoleGuard)
 @Controller("api/v1/management")
 export class ManagementController {
   constructor(@Inject(ManagementService) private readonly service: ManagementService) {}
@@ -88,18 +89,5 @@ export class ManagementController {
   @Delete("curriculum/subjects/:id")
   deleteSubject(@Req() req: AuthedRequest, @Param("id") id: string) {
     return this.service.deleteSubject(req.user!, id);
-  }
-  @Get("settings")
-  settings(@Req() req: AuthedRequest) {
-    this.service.superAdmin(req.user!);
-    return this.service.settings();
-  }
-  @Patch("settings")
-  updateSettings(@Req() req: AuthedRequest, @Body(new ZodValidationPipe(settingsSchema)) input: { organisationSignupEnabled: boolean }) {
-    return this.service.updateSettings(req.user!, input.organisationSignupEnabled);
-  }
-  @Get("events")
-  events(@Req() req: AuthedRequest, @Query(new ZodValidationPipe(eventQuerySchema)) q: { page: number; outcome?: string }) {
-    return this.service.events(req.user!, q.page, q.outcome);
   }
 }

@@ -26,7 +26,7 @@ describe("staff provisioning and profile permissions", () => {
     auth.me.mockResolvedValue({ user: { ...profile, id: actor.id } });
   });
 
-  it.each(["ADMIN", "SUPER_ADMIN", "TEACHER"])("%s creates a school-linked student without returning tokens", async role => {
+  it.each(["ADMIN", "TEACHER"])("%s creates a school-linked student without returning tokens", async role => {
     db.queryOne.mockResolvedValue({ ...actor, role });
     const result = await service.createStudent(actor.id, student);
     expect(result.user).toMatchObject({ role: "STUDENT", schoolId: actor.schoolId, createdByUserId: actor.id });

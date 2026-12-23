@@ -1,14 +1,12 @@
 import { ForbiddenException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
 import type { JwtPayload } from "../auth/jwt";
-import { SUPER_ADMIN_SUBJECT } from "../super-admin/super-admin.config";
 
 @Injectable()
 export class AccessService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
   async session(payload: JwtPayload) {
-    if (payload.sub === SUPER_ADMIN_SUBJECT && payload.role === "SUPER_ADMIN") return;
     const user = await this.db.queryOne<{ role: string; isActive: boolean; tokenVersion: number; schoolActive: boolean | null }>(
       `SELECT u."role", u."isActive", u."tokenVersion",
               (SELECT s."isActive" FROM "AdminProfile" ap JOIN "School" s ON s.id=ap."schoolId" WHERE ap."userId"=u.id LIMIT 1) AS "schoolActive"

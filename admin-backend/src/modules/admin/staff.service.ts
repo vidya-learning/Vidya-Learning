@@ -16,7 +16,7 @@ type Staff = {
   orgDomain: string | null; schoolActive: boolean | null;
 };
 
-const RESERVED_USERNAME_KEYWORDS = ["principal", "admin", "superadmin"];
+const RESERVED_USERNAME_KEYWORDS = ["principal", "admin"];
 const hasReservedKeyword = (value: string) => {
   const compact = value.toLowerCase().replace(/[^a-z0-9]/g, "");
   return RESERVED_USERNAME_KEYWORDS.some((k) => compact.includes(k.replace(/[^a-z0-9]/g, "")));
@@ -64,7 +64,7 @@ export class StaffService {
       this.fail("Username must be 2-31 chars (letters/numbers, dot, underscore, hyphen) and start with a letter/number.", 400);
     }
     if (hasReservedKeyword(local)) {
-      this.fail("Username cannot include reserved words like admin, principal, or superadmin.", 400);
+      this.fail("Username cannot include reserved words like admin or principal.", 400);
     }
     return `${local}@${orgDomain.toLowerCase()}`;
   }
@@ -96,7 +96,7 @@ export class StaffService {
       this.fail("Only a principal or administrator can create teachers.", 403);
     }
     if (!actor.schoolId || !actor.schoolName) this.fail("Your account must be linked to a school.", 403);
-    if (!actor.orgDomain) this.fail("This organisation does not have an organisation domain configured. Contact Super Admin.", 400);
+    if (!actor.orgDomain) this.fail("This organisation does not have an organisation domain configured. Contact support.", 400);
     const email = this.buildOrgEmail(input.username, actor.orgDomain);
     const id = newId();
     const passwordHash = await bcrypt.hash(input.password, 10);

@@ -3,7 +3,6 @@ import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
-import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
 import Colors from '../constants/colors';
 
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
@@ -12,11 +11,6 @@ import { AdminHomeScreen } from '../screens/AdminHomeScreen';
 import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
-import { SuperAdminLoginScreen } from '../screens/SuperAdminLoginScreen';
-import { SuperAdminHomeScreen } from '../screens/SuperAdminHomeScreen';
-import { SuperAdminOrganisationsScreen } from '../screens/SuperAdminOrganisationsScreen';
-import { SuperAdminCreateOrganisationScreen } from '../screens/SuperAdminCreateOrganisationScreen';
-import { SuperAdminEditOrganisationScreen } from '../screens/SuperAdminEditOrganisationScreen';
 import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 import { AnnouncementsScreen } from '../screens/AnnouncementsScreen';
 import { ResultsScreen } from '../screens/ResultsScreen';
@@ -35,8 +29,7 @@ const LoadingScreen: React.FC = () => (
 
 export const RootNavigator: React.FC = () => {
   const admin = useAdminAuth();
-  const superAdmin = useSuperAdminAuth();
-  const loading = admin.loading || superAdmin.loading;
+  const loading = admin.loading;
   const email = (admin.user?.email ?? '').trim().toLowerCase();
   const isTeacher =
     !email.startsWith('principal@') &&
@@ -52,29 +45,10 @@ export const RootNavigator: React.FC = () => {
     >
       {loading ? (
         <Stack.Screen name="Loading" component={LoadingScreen} options={{ animation: 'none' }} />
-      ) : superAdmin.isAuthenticated ? (
-        <Stack.Group>
-          <Stack.Screen
-            name="SuperAdminHome"
-            component={SuperAdminHomeScreen}
-            options={{ animation: 'fade' }}
-          />
-          <Stack.Screen name="SuperAdminOrganisations" component={SuperAdminOrganisationsScreen} />
-          <Stack.Screen
-            name="SuperAdminCreateOrganisation"
-            component={SuperAdminCreateOrganisationScreen}
-          />
-          <Stack.Screen
-            name="SuperAdminEditOrganisation"
-            component={SuperAdminEditOrganisationScreen}
-          />
-          <Stack.Screen name="Management" component={ManagementScreen} />
-        </Stack.Group>
       ) : !admin.isAuthenticated ? (
         <Stack.Group>
           <Stack.Screen name="Login" component={AdminLoginScreen} options={{ animation: 'none' }} />
           <Stack.Screen name="Signup" component={AdminSignupScreen} />
-          <Stack.Screen name="SuperAdminLogin" component={SuperAdminLoginScreen} />
         </Stack.Group>
       ) : (
         <Stack.Group>

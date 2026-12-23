@@ -22,8 +22,7 @@ async function bootstrap() {
     docsTitle: "Vidya Admin API",
     docsDescription:
       "Staff/admin API: principal and faculty auth, student/teacher onboarding, " +
-      "management (accounts, assignments, settings, security events), super-admin " +
-      "organisations, attendance, activities/tasks, results, announcements and " +
+      "school management (accounts, assignments), attendance, activities/tasks, results, announcements and " +
       "study materials. Reads class progress over the internal gRPC ProgressService.",
     docsServerUrl: `http://localhost:${port}`,
   });
