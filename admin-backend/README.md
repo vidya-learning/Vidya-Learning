@@ -5,7 +5,7 @@ Standalone NestJS 11 + Fastify 5 backend API and PostgreSQL database engine for 
 ## Setup & Run (Standalone)
 
 ```bash
-cp .env.example .env
+node ../scripts/setup-env.mjs  # shared ../.env and service .env
 npm install
 npm run db:migrate
 npm run db:seed
@@ -47,7 +47,6 @@ npm test
 
 - Student auth/profile/onboarding (`/api/v1/auth`, `/api/v1/student/*`)
 - Admin/principal auth (`/api/v1/admin/auth/*`) — school signup + login
-- Super Admin (`/api/v1/super-admin/*`) — platform operator login and organisation creation
 - Learning/content APIs (`/api/v1/*`)
 
 See `docs/api-guide.md` for the detailed flows and request/response shapes.

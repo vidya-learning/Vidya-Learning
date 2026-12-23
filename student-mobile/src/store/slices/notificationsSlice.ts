@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { notificationsApi } from '../../services/apiClient';
-import { logoutUserThunk, forceLogout } from './authSlice';
+import { logoutUserThunk, forceLogout, switchSiblingThunk, linkSiblingThunk } from './authSlice';
 
 export interface NotificationItem {
   id: string;
@@ -158,6 +158,8 @@ const notificationsSlice = createSlice({
     });
     builder.addCase(logoutUserThunk.fulfilled, () => initialState);
     builder.addCase(forceLogout, () => initialState);
+    builder.addCase(switchSiblingThunk.fulfilled, () => initialState);
+    builder.addCase(linkSiblingThunk.fulfilled, () => initialState);
   },
 });
 

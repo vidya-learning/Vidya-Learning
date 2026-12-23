@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@
 import type { AuthedRequest } from "../auth/jwt.guard";
 
 export const isStaffRole = (role?: string) =>
-  role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER";
+  role === "ADMIN" || role === "TEACHER";
 
 @Injectable()
 export class StaffRoleGuard implements CanActivate {

@@ -98,7 +98,7 @@ export class ResultsService {
         WHERE u."id" = $1`,
       [userId]
     );
-    if (!row || !["ADMIN", "TEACHER", "SUPER_ADMIN"].includes(row.role)) {
+    if (!row || !["ADMIN", "TEACHER"].includes(row.role)) {
       throw new ForbiddenException({ error: "Staff access required" });
     }
     if (!row.schoolId) {

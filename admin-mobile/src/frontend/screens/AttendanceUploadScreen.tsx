@@ -462,9 +462,11 @@ export const AttendanceUploadScreen: React.FC<Props> = ({ navigation }) => {
             <View className="flex-row" style={{ gap: 6 }}>
               <TouchableOpacity
                 onPress={() => setAll(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark all ${students.length} students present for this ${session} session`}
                 className="px-2.5 py-1.5 rounded-lg bg-successBg border border-success/30"
               >
-                <Text className="font-manrope-bold text-[11px] text-success">All Present</Text>
+                <Text className="font-manrope-bold text-[11px] text-success">Mark All Present</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setAll(false)}

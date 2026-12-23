@@ -1,3 +1,16 @@
+x-api-env: &api-env
+  JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+  GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:-}
+  ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+  MAX_PDF_SIZE_MB: ${MAX_PDF_SIZE_MB:-50}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: "${SMTP_FROM:-Vidya <noreply@vidya.local>}"
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -21,12 +34,13 @@ services:
       context: ./student-backend
       dockerfile: Dockerfile.migrate
     environment: &backend-env
+      # Keep APIs, migrations and seed on the same Compose database.
+      DATABASE_URL: ""
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME:-vidya}
       DB_PASSWORD: ${DB_PASSWORD:-vidya}
       DB_NAME: ${DB_NAME:-vidya}
-      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,15 +62,18 @@ services:
     build:
       context: ./student-backend
       dockerfile: Dockerfile
+    env_file:
+      - path: ./student-backend/.env
+        required: false
     environment:
-      <<: *backend-env
-      STUDENT_API_PORT: 4000
-      STUDENT_GRPC_PORT: 50051
-      ADMIN_GRPC_URL: admin-api:50052
+      <<: [*backend-env, *api-env]
+      STUDENT_API_PORT: ${STUDENT_API_PORT:-4000}
+      STUDENT_GRPC_PORT: ${STUDENT_GRPC_PORT:-50051}
+      ADMIN_GRPC_URL: admin-api:${ADMIN_GRPC_PORT:-50052}
     ports:
-      - "4000:4000"
+      - "${STUDENT_API_PORT:-4000}:${STUDENT_API_PORT:-4000}"
     expose:
-      - "50051"
+      - "${STUDENT_GRPC_PORT:-50051}"
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -66,27 +83,52 @@ services:
     build:
       context: ./admin-backend
       dockerfile: Dockerfile
+    env_file:
+      - path: ./admin-backend/.env
+        required: false
     environment:
-      <<: *backend-env
-      ADMIN_API_PORT: 4100
-      ADMIN_GRPC_PORT: 50052
-      STUDENT_GRPC_URL: student-api:50051
+      <<: [*backend-env, *api-env]
+      ADMIN_API_PORT: ${ADMIN_API_PORT:-4100}
+      ADMIN_GRPC_PORT: ${ADMIN_GRPC_PORT:-50052}
+      STUDENT_GRPC_URL: student-api:${STUDENT_GRPC_PORT:-50051}
     ports:
-      - "4100:4100"
+      - "${ADMIN_API_PORT:-4100}:${ADMIN_API_PORT:-4100}"
     expose:
-      - "50052"
+      - "${ADMIN_GRPC_PORT:-50052}"
     depends_on:
       seed:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  superadmin-api:
+    build:
+      context: ./superadmin-backend
+      dockerfile: Dockerfile
+    env_file:
+      - path: ./superadmin-backend/.env
+        required: false
+    environment:
+      <<: [*backend-env, *api-env]
+      SUPERADMIN_API_PORT: ${SUPERADMIN_API_PORT:-4101}
+    ports:
+      - "${SUPERADMIN_API_PORT:-4101}:${SUPERADMIN_API_PORT:-4101}"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.SUPERADMIN_API_PORT || 4101) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   student-web:
     build:
       context: ./student-web
       args:
-        VITE_API_BASE_URL: http://localhost:4000
+        VITE_API_BASE_URL: ${STUDENT_PUBLIC_API_URL:-http://localhost:${STUDENT_API_PORT:-4000}}
     ports:
-      - "5174:80"
+      - "${STUDENT_WEB_PORT:-5174}:80"
     depends_on:
       - student-api
 
@@ -94,10 +136,10 @@ services:
     build:
       context: ./student-mobile
     environment:
-      EXPO_PUBLIC_API_URL: http://localhost:4000
-    command: npx expo start --web --host lan --port 8081
+      EXPO_PUBLIC_API_URL: ${STUDENT_PUBLIC_API_URL:-http://localhost:${STUDENT_API_PORT:-4000}}
+    command: npx expo start --web --host lan --port ${STUDENT_MOBILE_PORT:-8081}
     ports:
-      - "8081:8081"
+      - "${STUDENT_MOBILE_PORT:-8081}:${STUDENT_MOBILE_PORT:-8081}"
     depends_on:
       - student-api
 
@@ -105,12 +147,23 @@ services:
     build:
       context: ./admin-mobile
     environment:
-      EXPO_PUBLIC_API_URL: http://localhost:4100
-    command: npx expo start --web --host lan --port 8083
+      EXPO_PUBLIC_API_URL: ${ADMIN_PUBLIC_API_URL:-http://localhost:${ADMIN_API_PORT:-4100}}
+    command: npx expo start --web --host lan --port ${ADMIN_MOBILE_PORT:-8083}
     ports:
-      - "8083:8083"
+      - "${ADMIN_MOBILE_PORT:-8083}:${ADMIN_MOBILE_PORT:-8083}"
     depends_on:
       - admin-api
+
+  superadmin-mobile:
+    build:
+      context: ./superadmin-mobile
+    environment:
+      EXPO_PUBLIC_API_URL: ${SUPERADMIN_PUBLIC_API_URL:-http://localhost:${SUPERADMIN_API_PORT:-4101}}
+    command: npx expo start --web --host lan --port ${SUPERADMIN_MOBILE_PORT:-8084}
+    ports:
+      - "${SUPERADMIN_MOBILE_PORT:-8084}:${SUPERADMIN_MOBILE_PORT:-8084}"
+    depends_on:
+      - superadmin-api
 
 volumes:
   vidya-postgres-data:

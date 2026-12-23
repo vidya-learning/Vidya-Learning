@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import bcrypt from "bcrypt";
 import { ManagementService } from "../management/management.service";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { newId } from "../../common/ids";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { hashRefreshToken } from "../auth/auth.service";
@@ -35,6 +35,7 @@ type AdminUserWithSchoolRow = Omit<AdminUserRow, "passwordHash"> & {
   avatarUrl: string | null;
   schoolId: string | null;
   schoolActive: boolean | null;
+  orgDomain: string | null;
   schoolName: string | null;
   schoolCode: string | null;
   district: string | null;
@@ -50,6 +51,7 @@ const ADMIN_USER_SELECT = `
          p."designation", p."phone", p."avatarUrl",
          s."id" AS "schoolId", s."name" AS "schoolName",
           s."udiseCode" AS "schoolCode", s."district", s."mandal", s."address",
+          s."orgDomain" AS "orgDomain",
           s."isActive" AS "schoolActive"
     FROM "User" u
     LEFT JOIN "AdminProfile" p ON p."userId" = u."id"
@@ -65,7 +67,7 @@ const generateSchoolCode = (): string =>
  * - login / refresh / logout / me
  *
  * Tokens are the same JWT access + rotating refresh pair used by students,
- * but the token role is ADMIN (or SUPER_ADMIN for provisioned accounts).
+ * and the token role is ADMIN.
  */
 @Injectable()
 export class AdminAuthService {
@@ -116,9 +118,11 @@ export class AdminAuthService {
             id: user.schoolId,
             name: user.schoolName,
             udiseCode: user.schoolCode,
+            orgDomain: user.orgDomain,
             district: user.district,
             mandal: user.mandal,
             address: user.address,
+            isActive: user.schoolActive ?? true,
           }
         : null,
     };
@@ -243,8 +247,11 @@ export class AdminAuthService {
       this.fail("Invalid email or password", 401);
     }
 
-    if (!user.emailVerifiedAt || user.isActive === false || user.schoolActive === false) {
+    if (!user.emailVerifiedAt || user.isActive === false) {
       this.fail("Account not active. Contact your organisation administrator.", 403);
+    }
+    if (user.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
     }
 
     const full = await this.findAdminUserById(user.id);
@@ -256,6 +263,20 @@ export class AdminAuthService {
       refreshToken,
       user: this.toUserDto(full),
     };
+  }
+
+  async verifyEmail(input: { email: string; otp: string }) {
+    const email = normalizeEmail(input.email);
+    const result = await this.db.queryOne<{ id: string }>(
+      `UPDATE "User" SET "emailVerifiedAt"=${SQL_NOW_UTC}, "emailOtpHash"=NULL,
+       "emailOtpExpiresAt"=NULL, "emailOtpPurpose"=NULL
+       WHERE "email"=$1 AND "role" IN ('ADMIN','TEACHER')
+       AND "emailOtpPurpose"='VERIFY_EMAIL' AND "emailOtpHash"=$2
+       AND "emailOtpExpiresAt">${SQL_NOW_UTC} RETURNING "id"`,
+      [email, createHash("sha256").update(input.otp).digest("hex")]
+    );
+    if (!result) this.fail("Invalid or expired verification code", 400);
+    return { success: true, message: "Email verified successfully." };
   }
 
   /** Rotate a refresh token and re-issue an admin access token. */

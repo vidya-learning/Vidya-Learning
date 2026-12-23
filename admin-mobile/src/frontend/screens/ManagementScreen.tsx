@@ -3,14 +3,12 @@ import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StaffFormLayout, FormMessage } from '../components/StaffFormLayout';
 import { FormField } from '../components/FormField';
-import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
-import { managementClient, type Assignment, type ManagedAccount, type Options, type SecurityEvent } from '../../backend/api/managementClient';
+import { managementClient, type Assignment, type ManagedAccount, type Options } from '../../backend/api/managementClient';
 import { getApiErrorMessage } from '../../backend/api/apiClient';
-import { superAdminOrgsApi } from '../../backend/api/superAdminClient';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Management'>;
-type Mode = 'accounts' | 'assignments' | 'curriculum' | 'school' | 'settings' | 'events';
+type Mode = 'accounts' | 'assignments' | 'curriculum' | 'school';
 const emptyOptions: Options = { classes: [], subjects: [], teachers: [], sections: [] };
 
 const Choice = ({ label, selected, onPress, disabled = false }: {
@@ -23,26 +21,23 @@ const Choice = ({ label, selected, onPress, disabled = false }: {
 );
 
 export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { isAuthenticated: platform } = useSuperAdminAuth();
-  const client = useMemo(() => managementClient(platform), [platform]);
+  const client = useMemo(() => managementClient(), []);
   const [mode, setMode] = useState<Mode>(route.params?.mode ?? 'accounts');
-  const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   const [schoolId, setSchoolId] = useState('');
   const [options, setOptions] = useState<Options>(emptyOptions);
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [accountStats, setAccountStats] = useState({ total: 0, students: 0, teachers: 0 });
   const [role, setRole] = useState('');
   const [classFilter, setClassFilter] = useState('');
+  const [sectionFilter, setSectionFilter] = useState('');
   const [search, setSearch] = useState('');
   const [searchFilter, setSearchFilter] = useState('');
-  const [outcome, setOutcome] = useState('');
   const [teacherId, setTeacherId] = useState('');
   const [classId, setClassId] = useState('');
   const [subjectId, setSubjectId] = useState('');
-  const [enabled, setEnabled] = useState(true);
   const [editing, setEditing] = useState<ManagedAccount | null>(null);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,30 +59,8 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
   const [contactPhone, setContactPhone] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const schoolScope = !platform || Boolean(schoolId);
+  const schoolScope = true;
   const scoped = mode === 'accounts' || mode === 'assignments';
-
-  useEffect(() => {
-    if (platform || mode !== 'school') return;
-    let active = true;
-    client.school().then(profile => {
-      if (!active) return;
-      setSchoolName(profile.name ?? ''); setSchoolCode(profile.udiseCode ?? ''); setBoard(profile.board ?? '');
-      setDistrict(profile.district ?? ''); setMandal(profile.mandal ?? ''); setAddress(profile.address ?? '');
-      setStateName(profile.state ?? ''); setPincode(profile.pincode ?? ''); setContactEmail(profile.contactEmail ?? '');
-      setContactPhone(profile.contactPhone ?? '');
-    }).catch(err => { if (active) setError(getApiErrorMessage(err)); });
-    return () => { active = false; };
-  }, [client, mode, platform]);
-
-  useEffect(() => {
-    if (!platform) return;
-    let active = true;
-    superAdminOrgsApi.list().then(res => {
-      if (active) setSchools(res.organisations.map(s => ({ id: s.id, name: s.schoolName })));
-    }).catch(err => { if (active) setError(getApiErrorMessage(err)); });
-    return () => { active = false; };
-  }, [platform]);
 
   useEffect(() => {
     if (!schoolScope) return;
@@ -102,22 +75,19 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
     if ((mode === 'accounts' || mode === 'assignments') && !schoolScope) return null;
     if (mode === 'accounts') return { mode, data: await client.accounts({
       schoolId: schoolId || undefined, role: role || undefined,
-      classId: classFilter || undefined, search: searchFilter || undefined, page,
+      classId: classFilter || undefined, section: sectionFilter || undefined, search: searchFilter || undefined, page,
     }) } as const;
     if (mode === 'assignments') return { mode, data: await client.assignments(schoolId || undefined) } as const;
     if (mode === 'curriculum') return { mode, data: await client.options(schoolId || undefined) } as const;
     if (mode === 'school') return { mode, data: await client.school() } as const;
-    if (mode === 'settings') return { mode, data: await client.settings() } as const;
-    return { mode, data: await client.events(page, outcome || undefined) } as const;
-  }, [client, mode, schoolScope, schoolId, role, classFilter, searchFilter, page, outcome]);
+    return { mode, data: await client.school() } as const;
+    }, [client, mode, schoolScope, schoolId, role, classFilter, sectionFilter, searchFilter, page]);
 
   const apply = useCallback((result: Awaited<ReturnType<typeof fetchData>>) => {
     if (!result) return;
-    if (result.mode === 'accounts') { setAccounts(result.data.items); setTotal(result.data.total); }
+    if (result.mode === 'accounts') { setAccounts(result.data.items); setTotal(result.data.total); setAccountStats(result.data.stats ?? { total: result.data.total, students: 0, teachers: 0 }); }
     if (result.mode === 'assignments') setAssignments(result.data);
     if (result.mode === 'curriculum') setOptions(result.data);
-    if (result.mode === 'events') { setEvents(result.data.items); setTotal(result.data.total); }
-    if (result.mode === 'settings') setEnabled(result.data.organisationSignupEnabled);
   }, []);
 
   useEffect(() => {
@@ -149,50 +119,74 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <StaffFormLayout title={platform ? 'Platform Management' : 'School Management'} onBack={() => navigation.goBack()}>
+    <StaffFormLayout title="School Management" onBack={() => navigation.goBack()}>
       <View className="flex-row flex-wrap">
-        {(['accounts', 'assignments', ...(platform ? ['settings', 'events'] : ['curriculum', 'school'])] as Mode[]).map(item => (
+        {(['accounts', 'assignments', 'curriculum', 'school'] as Mode[]).map(item => (
           <Choice key={item} label={item.toUpperCase()} selected={mode === item} disabled={busy}
             onPress={() => { setMode(item); setPage(1); setEditing(null); setPassword(''); setSuccess(''); }} />
         ))}
       </View>
       <FormMessage text={error} />
       <FormMessage text={success} success />
-      {platform && scoped ? (
-        <View className="mb-4">
-          <Text className="font-manrope-bold mb-2">Select organisation</Text>
-          <View className="flex-row flex-wrap">
-            {schools.map(school => <Choice key={school.id} label={school.name} selected={schoolId === school.id} disabled={busy}
-              onPress={() => {
-                setSchoolId(school.id); setPage(1); setEditing(null); setAccounts([]); setAssignments([]);
-                setOptions(emptyOptions); setTeacherId(''); setClassId(''); setSubjectId(''); setPassword('');
-              }} />)}
-          </View>
-        </View>
-      ) : null}
       {loading || busy ? <ActivityIndicator /> : null}
-      {scoped && !schoolScope ? <Text>Select an organisation to manage its accounts and assignments.</Text> : null}
+      {scoped && !schoolScope ? <Text>Select an organisation to view its accounts.</Text> : null}
       {mode === 'accounts' && schoolScope ? (
         <View>
-          <Text className="text-textSecondary mb-3">Browse students across every class and manage faculty accounts.</Text>
-          <FormField label="Search by name or email" value={search} onChangeText={setSearch} icon="search" />
-          <Choice label="Search" disabled={busy} onPress={() => { setPage(1); setSearchFilter(search.trim()); }} />
-          <View className="flex-row flex-wrap">
-            {['', 'STUDENT', 'TEACHER'].map(value => <Choice key={value} label={value || 'All roles'} selected={role === value}
-              onPress={() => { setRole(value); setPage(1); }} />)}
+          <View className="rounded-2xl border border-border bg-surfaceSoft p-4 mb-4">
+            <Text className="font-manrope-bold text-textPrimary mb-1">Account stats</Text>
+            <Text className="text-textSecondary mb-3">Your organisation</Text>
+            <View className="flex-row" style={{ gap: 10 }}>
+              {[
+                { label: 'Total accounts', value: String(accountStats.total) },
+                { label: 'Students', value: String(accountStats.students) },
+                { label: 'Faculty', value: String(accountStats.teachers) },
+              ].map(stat => (
+                <View key={stat.label} className="flex-1 rounded-xl bg-white border border-border px-3 py-3 items-center">
+                  <Text className="font-manrope-extrabold text-lg text-primary">{stat.value}</Text>
+                  <Text className="font-manrope-medium text-[10px] text-textSecondary mt-0.5 text-center">{stat.label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text className="font-manrope-medium text-[10px] text-textMuted mt-2">Stats reflect current filters.</Text>
           </View>
-          <View className="flex-row flex-wrap">
-            <Choice label="All classes" selected={!classFilter} onPress={() => { setClassFilter(''); setPage(1); }} />
+
+          <Text className="font-manrope-bold text-textPrimary mb-2">Filters</Text>
+          <Text className="font-manrope-semibold text-[11px] text-textMuted mb-1 uppercase tracking-widest">Role</Text>
+          <View className="flex-row flex-wrap mb-2">
+            {[{ label: 'All roles', value: '' }, { label: 'Students', value: 'STUDENT' }, { label: 'Teachers', value: 'TEACHER' }].map(item => (
+              <Choice key={item.label} label={item.label} selected={role === item.value} onPress={() => { setRole(item.value); setPage(1); }} />
+            ))}
+          </View>
+
+          <Text className="font-manrope-semibold text-[11px] text-textMuted mb-1 uppercase tracking-widest">Class</Text>
+          <View className="flex-row flex-wrap mb-2">
+            <Choice label="All classes" selected={!classFilter} onPress={() => { setClassFilter(''); setSectionFilter(''); setPage(1); }} />
             {options.classes.map(cls => <Choice key={cls.id} label={cls.title} selected={classFilter === cls.id}
-              onPress={() => { setClassFilter(cls.id); setPage(1); }} />)}
+              onPress={() => { setClassFilter(cls.id); setSectionFilter(''); setPage(1); }} />)}
           </View>
-          <Text className="mb-3">{total} accounts</Text>
-          {!loading && accounts.length === 0 ? <Text>No accounts match these filters.</Text> : null}
+
+          <Text className="font-manrope-semibold text-[11px] text-textMuted mb-1 uppercase tracking-widest">Section</Text>
+          <View className="flex-row flex-wrap mb-3">
+            <Choice label="All sections" selected={!sectionFilter} onPress={() => { setSectionFilter(''); setPage(1); }} />
+            {(classFilter ? options.sections.filter(sec => sec.classId === classFilter) : options.sections.filter((sec, i, arr) => arr.findIndex(x => x.name === sec.name) === i)).map(sec => (
+              <Choice key={sec.id} label={`Section ${sec.name}`} selected={sectionFilter === sec.name}
+                onPress={() => { setSectionFilter(sec.name); setPage(1); }} />
+            ))}
+          </View>
+
+          <FormField label="Search account (name or email)" value={search} onChangeText={setSearch} icon="search" />
+          <View className="flex-row flex-wrap mb-2">
+            <Choice label="Search" disabled={busy} onPress={() => { setPage(1); setSearchFilter(search.trim()); }} />
+            <Choice label="Clear" disabled={busy} onPress={() => { setSearch(''); setSearchFilter(''); setPage(1); }} />
+          </View>
+
+          <Text className="mb-3 font-manrope-semibold text-textSecondary">{total} account{total === 1 ? '' : 's'} found</Text>
+          {!loading && accounts.length === 0 ? <View className="border border-dashed border-border rounded-xl p-4 items-center"><Text className="text-textSecondary">No accounts match these filters.</Text></View> : null}
           {accounts.map(account => (
             <View key={account.id} className="border border-border rounded-xl p-4 mb-3">
-              <Text className="font-manrope-bold">{account.name} · {account.isActive ? 'Active' : 'Inactive'}</Text>
+              <Text className="font-manrope-bold">{account.name} ? {account.isActive ? 'Active' : 'Inactive'}</Text>
               <Text className="text-textSecondary">{account.email}</Text>
-              <Text className="text-textSecondary mb-2">{account.role} · {account.className || 'Faculty'} {account.section || ''}</Text>
+              <Text className="text-textSecondary mb-2">{account.role} ? {account.className || 'Faculty'} {account.section || ''}</Text>
               <View className="flex-row flex-wrap">
                 <Choice label="Edit / reset password" disabled={busy} onPress={() => { setEditing({ ...account }); setPassword(''); }} />
                 <Choice label={account.isActive ? 'Deactivate' : 'Reactivate'} disabled={busy}
@@ -216,7 +210,7 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
                     name: editing.name, email: editing.email,
                     ...(editing.role === 'STUDENT' ? { classId: editing.classId || undefined, section: editing.section || '' } : {}),
                   }), 'Account updated.')} />
-                  <FormField label="New password (8–72 characters, upper/lowercase and number)" value={password} onChangeText={setPassword} secureTextEntry icon="lock" />
+                  <FormField label="New password (8-72 characters, upper/lowercase and number)" value={password} onChangeText={setPassword} secureTextEntry icon="lock" />
                   <Choice label="Reset password & revoke sessions" disabled={busy || !password}
                     onPress={() => void run(() => client.reset(editing.id, password), 'Password reset; previous sessions revoked.')} />
                   <Choice label="Cancel" onPress={() => { setEditing(null); setPassword(''); }} />
@@ -241,15 +235,15 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
           {assignments.length === 0 && !loading ? <Text>No assignments yet.</Text> : null}
           {assignments.map(a => <View key={a.id} className="border border-border rounded-xl p-4 mb-3">
             <Text className="font-manrope-bold">{a.teacherName}</Text>
-            <Text className="mb-2">{a.className} · {a.subjectName}</Text>
+            <Text className="mb-2">{a.className} Â· {a.subjectName}</Text>
             <Choice label="Remove assignment" disabled={busy} onPress={() => void run(() => client.unassign(a.id), 'Assignment removed.')} />
           </View>)}
         </View>
       ) : null}
-      {mode === 'curriculum' && !platform ? <View>
-        <Text className="text-textSecondary mb-4">Manage the classes, sections and subjects used by your school. Existing platform curriculum remains available.</Text>
+      {mode === 'curriculum' ? <View>
+        <Text className="text-textSecondary mb-4">Manage the classes, sections and subjects used by your school. Existing shared curriculum remains available.</Text>
         <Text className="font-manrope-bold mb-2">Add class</Text>
-        <FormField label="Grade (1–20)" value={classGrade} onChangeText={setClassGrade} icon="numbers" keyboardType="number-pad" />
+        <FormField label="Grade (1â€“20)" value={classGrade} onChangeText={setClassGrade} icon="numbers" keyboardType="number-pad" />
         <FormField label="Class title" value={classTitle} onChangeText={setClassTitle} icon="class" />
         <Choice label="Create class" disabled={busy || !classGrade || !classTitle} onPress={() => void run(() => client.createClass({
           grade: Number(classGrade), title: classTitle.trim(), subtitle: `Grade ${classGrade}`,
@@ -278,7 +272,7 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
           <Choice label="Remove" disabled={busy} onPress={() => void run(() => client.deleteClass(c.id), 'Class removed.')} />
         </View>)}
       </View> : null}
-      {mode === 'school' && !platform ? <View>
+      {mode === 'school' ? <View>
         <Text className="text-textSecondary mb-4">Update the organisation details shown to staff and students.</Text>
         <FormField label="School name" value={schoolName} onChangeText={setSchoolName} icon="domain" />
         <FormField label="School code / UDISE" value={schoolCode} onChangeText={setSchoolCode} icon="badge" />
@@ -299,26 +293,7 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
           {busy ? <ActivityIndicator color="white" /> : <Text className="font-manrope-bold text-white">Save School Profile</Text>}
         </TouchableOpacity>
       </View> : null}
-      {mode === 'settings' && platform ? <View>
-        <Text className="font-manrope-bold mb-2">Organisation self-signup</Text>
-        <Text className="text-textSecondary mb-3">Controls whether principals can register their own school. Super Admin organisation provisioning remains available.</Text>
-        <Choice label={enabled ? 'Enabled — tap to disable' : 'Disabled — tap to enable'} selected={enabled} disabled={busy || loading} onPress={() => setEnabled(!enabled)} />
-        <Choice label="Save application settings" disabled={busy || loading} onPress={() => void run(() => client.saveSettings(enabled), 'Settings saved.')} />
-      </View> : null}
-      {mode === 'events' && platform ? <View>
-        <Text className="text-textSecondary mb-3">Authentication, account changes and API failures recorded since event logging was enabled. Credentials and request bodies are excluded.</Text>
-        <View className="flex-row flex-wrap">{['', 'success', 'failure'].map(value => <Choice key={value} label={value || 'All events'} selected={outcome === value}
-          onPress={() => { setOutcome(value); setPage(1); }} />)}</View>
-        <Choice label="Refresh events" disabled={loading} onPress={() => void run(async () => undefined, 'Events refreshed.')} />
-        {!loading && events.length === 0 ? <Text>No events match this filter.</Text> : null}
-        {events.map(event => <View key={event.id} className="border border-border rounded-xl p-3 mb-2">
-          <Text className="font-manrope-bold">{event.outcome.toUpperCase()} · {event.status_code}</Text>
-          <Text>{event.action}</Text>
-          <Text className="text-textSecondary">{event.resource}</Text>
-          <Text className="text-textSecondary">{event.actorName || event.actor_role || 'Unauthenticated request'} · {new Date(event.created_at).toLocaleString()}</Text>
-        </View>)}
-      </View> : null}
-      {(mode === 'accounts' && schoolScope) || mode === 'events' ? <View className="flex-row flex-wrap mt-3">
+      {mode === 'accounts' && schoolScope ? <View className="flex-row flex-wrap mt-3">
         <Choice label="Previous" disabled={page <= 1 || loading || busy} onPress={() => setPage(page - 1)} />
         <Text className="p-3">Page {page} / {Math.max(1, Math.ceil(total / 50))}</Text>
         <Choice label="Next" disabled={page * 50 >= total || loading || busy} onPress={() => setPage(page + 1)} />
@@ -326,3 +301,4 @@ export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
     </StaffFormLayout>
   );
 };
+

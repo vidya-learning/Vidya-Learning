@@ -5,7 +5,6 @@ Apply migration `024_management.sql` with `npm run db:migrate` before deploying 
 ## Access and rollout
 
 - Principals manage students/faculty in their own organisation.
-- The platform Super Admin selects an organisation to manage its accounts/assignments.
 - Faculty assignments start empty. Use **Manage School → Assignments** to assign each teacher's classes and subjects after rollout.
 - Teachers see only assigned classes in attendance and assigned subjects in teaching tools. Principals retain school-wide access.
 - Teachers can provision students only into their assigned classes.
@@ -20,8 +19,6 @@ Apply migration `024_management.sql` with `npm run db:migrate` before deploying 
 - `POST /accounts/:id/reset-password`: `{ "password": "..." }`, revokes existing sessions.
 - `GET /assignments?schoolId=`; `POST /assignments` with teacherId/classId/subjectId and optional schoolId.
 - `DELETE /assignments/:id`: remove a teaching assignment.
-- `GET/PATCH /settings` (platform only): `organisationSignupEnabled` controls public principal/school registration; Super Admin organisation provisioning is unaffected.
-- `GET /events?page=&outcome=` (platform only): immutable event history, 50 per page, newest first.
 
 `schoolId` is required for platform administrators and inferred for principals. Accounts cannot change role or school through the account-edit endpoint.
 

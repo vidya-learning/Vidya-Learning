@@ -1,13 +1,24 @@
 import { z } from "zod";
+import { validPassword, PASSWORD_POLICY_MESSAGE } from "../../../common/password-policy";
+
+const RESERVED_USERNAME_KEYWORDS = ["principal", "admin"];
+
+const hasReservedKeyword = (value: string) => {
+  const compact = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return RESERVED_USERNAME_KEYWORDS.some((k) => compact.includes(k.replace(/[^a-z0-9]/g, "")));
+};
 
 const email = z.string().trim().email().max(255).toLowerCase();
-const password = z.string().min(8).max(72)
+const password = z.string().min(10).max(72).refine(validPassword, PASSWORD_POLICY_MESSAGE)
   .refine(value => Buffer.byteLength(value, "utf8") <= 72, "Password must be at most 72 UTF-8 bytes");
 const phone = z.string().trim().max(20)
   .refine(value => !value || /^[+()\d\s-]{6,20}$/.test(value), "Enter a valid phone number");
+const username = z.string().trim().toLowerCase().min(2).max(31)
+  .regex(/^[a-z0-9][a-z0-9._-]*$/, "Use letters/numbers, dot, underscore or hyphen")
+  .refine((v) => !hasReservedKeyword(v), "Username cannot include reserved words like admin or principal");
 const account = {
   name: z.string().trim().min(2).max(120),
-  email,
+  username,
   password,
 };
 export const createStudentSchema = z.object({

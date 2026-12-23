@@ -441,7 +441,7 @@ export class LearningService {
     return { doubt: toDoubtDto(row) };
   }
 
-  /** School id for a faculty/admin actor; super admins have no school scope. */
+  /** School id for a faculty/admin actor;  */
   private async staffSchool(staffUserId: string): Promise<string> {
     const row = await this.db.queryOne<{ role: string; schoolId: string | null }>(
       `SELECT u."role", p."schoolId"
@@ -450,7 +450,7 @@ export class LearningService {
         WHERE u."id" = $1`,
       [staffUserId]
     );
-    if (!row || !["ADMIN", "TEACHER", "SUPER_ADMIN"].includes(row.role)) {
+    if (!row || !["ADMIN", "TEACHER"].includes(row.role)) {
       throw new ForbiddenException({ error: "Staff access required" });
     }
     if (!row.schoolId) {

@@ -1,4 +1,5 @@
 import { CURRICULUM_DATA, BOARD_INFO } from '../data/curriculum';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { curriculumApi } from './apiClient';
 import { SchoolClass, Subject, Chapter, Section } from '../types/curriculum';
 export { BOARD_INFO };
@@ -8,6 +9,26 @@ let classesCache: SchoolClass[] = CURRICULUM_DATA.map((cls) => ({
   ...cls,
   subjects: [...cls.subjects],
 }));
+const CURRICULUM_CACHE_KEY = '@vidya_curriculum_cache_v1';
+let persistentCacheLoaded = false;
+
+async function loadPersistentCache() {
+  if (persistentCacheLoaded) return;
+  persistentCacheLoaded = true;
+  try {
+    const raw = await AsyncStorage.getItem(CURRICULUM_CACHE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as SchoolClass[];
+      if (Array.isArray(saved) && saved.length) classesCache = saved;
+    }
+  } catch {
+    // Static curriculum remains available offline.
+  }
+}
+
+function persistCurriculumCache() {
+  void AsyncStorage.setItem(CURRICULUM_CACHE_KEY, JSON.stringify(classesCache)).catch(() => undefined);
+}
 
 const loadedClasses = new Set<string>();
 const loadedSubjects = new Set<string>();
@@ -151,12 +172,14 @@ function upsertChapter(rawChapter: any) {
 }
 
 export async function syncClassesFromApi(force = false): Promise<SchoolClass[]> {
+  await loadPersistentCache();
   if (!force && loadedClasses.has('__all__')) return classesCache;
   try {
     const apiClasses = await curriculumApi.getClasses();
     if (Array.isArray(apiClasses) && apiClasses.length > 0) {
       apiClasses.forEach(upsertClass);
       loadedClasses.add('__all__');
+      persistCurriculumCache();
     }
   } catch {
     // Keep cache when offline

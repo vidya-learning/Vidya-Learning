@@ -1,0 +1,13 @@
+node_modules/
+dist/
+uploads/
+*.tsbuildinfo
+*.pem
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+.vercel
+.env
+.env.*
+!.env.example

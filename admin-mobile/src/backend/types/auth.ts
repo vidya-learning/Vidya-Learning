@@ -2,16 +2,18 @@ export interface AdminSchool {
   id: string;
   name: string | null;
   udiseCode: string | null;
+  orgDomain?: string | null;
   district: string | null;
   mandal: string | null;
   address: string | null;
+  isActive?: boolean;
 }
 
 export interface AdminUser {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'SUPER_ADMIN' | 'TEACHER';
+  role: 'ADMIN' | 'TEACHER';
   designation: string | null;
   phone: string | null;
   avatarUrl: string;
@@ -52,7 +54,7 @@ export interface AdminRefreshResponse {
 
 export interface CreateAccountInput {
   name: string;
-  email: string;
+  username: string;
   password: string;
 }
 export interface CreateStudentInput extends CreateAccountInput {

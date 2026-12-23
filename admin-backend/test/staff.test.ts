@@ -6,10 +6,11 @@ import type { AdminAuthService } from "../src/modules/admin/admin-auth.service";
 import { StaffService } from "../src/modules/admin/staff.service";
 import { createStudentSchema, createTeacherSchema, updateStaffProfileSchema } from "../src/modules/admin/dto/staff.schemas";
 
-const student = { name: "New Student", email: "student@example.test", password: "StudentPass1!", grade: 8, section: "A", medium: "ENGLISH" as const };
-const teacher = { name: "New Teacher", email: "teacher@example.test", password: "TeacherPass1!", designation: "Teacher" };
-const actor = { id: "principal", email: "principal@example.test", role: "ADMIN", schoolId: "school-1", schoolName: "School One",
-  district: "Vizag", schoolCode: "SCHOOL-1", emailVerifiedAt: new Date(), passwordHash: await bcrypt.hash("CurrentPass1!", 4) };
+const student = { name: "New Student", username: "newstudent", password: "StudentPass1!", grade: 8, section: "A", medium: "ENGLISH" as const };
+const teacher = { name: "New Teacher", username: "newteacher", password: "TeacherPass1!", designation: "Teacher" };
+const actor = { id: "principal", email: "principal@schoolone.org", role: "ADMIN", schoolId: "school-1", schoolName: "School One",
+  district: "Vizag", schoolCode: "SCHOOL-1", orgDomain: "schoolone.org", schoolActive: true,
+  emailVerifiedAt: new Date(), passwordHash: await bcrypt.hash("CurrentPass1!", 4) };
 const profile = { name: "Updated Name", email: actor.email, phone: "9876543210", designation: "Principal" };
 
 describe("staff provisioning and profile permissions", () => {
@@ -25,7 +26,7 @@ describe("staff provisioning and profile permissions", () => {
     auth.me.mockResolvedValue({ user: { ...profile, id: actor.id } });
   });
 
-  it.each(["ADMIN", "SUPER_ADMIN", "TEACHER"])("%s creates a school-linked student without returning tokens", async role => {
+  it.each(["ADMIN", "TEACHER"])("%s creates a school-linked student without returning tokens", async role => {
     db.queryOne.mockResolvedValue({ ...actor, role });
     const result = await service.createStudent(actor.id, student);
     expect(result.user).toMatchObject({ role: "STUDENT", schoolId: actor.schoolId, createdByUserId: actor.id });
@@ -85,16 +86,20 @@ describe("staff provisioning and profile permissions", () => {
 });
 
 describe("staff input validation", () => {
-  it("normalizes email and section", () => {
-    expect(createStudentSchema.parse({ ...student, email: " TEST@example.test ", section: "b" }))
-      .toMatchObject({ email: "test@example.test", section: "B" });
+  it("normalizes username and section", () => {
+    expect(createStudentSchema.parse({ ...student, username: " New.Student ", section: "b" }))
+      .toMatchObject({ username: "new.student", section: "B" });
+  });
+  it("rejects reserved username keywords", () => {
+    expect(createStudentSchema.safeParse({ ...student, username: "myadmin1" }).success).toBe(false);
+    expect(createTeacherSchema.safeParse({ ...teacher, username: "principal_jr" }).success).toBe(false);
   });
   it.each([{ role: "ADMIN" }, { schoolId: "another-school" }, { createdByUserId: "another-user" }])("rejects injected fields %j", patch => {
     expect(createStudentSchema.safeParse({ ...student, ...patch }).success).toBe(false);
     expect(createTeacherSchema.safeParse({ ...teacher, ...patch }).success).toBe(false);
     expect(updateStaffProfileSchema.safeParse({ ...profile, ...patch }).success).toBe(false);
   });
-  it.each([{ grade: 11 }, { password: "short" }, { email: "invalid" }, { section: "ABC" }, { password: "🙂".repeat(25) }])("rejects invalid input %j", patch => {
+  it.each([{ grade: 11 }, { password: "short" }, { username: "a" }, { section: "ABC" }, { password: "🙂".repeat(25) }])("rejects invalid input %j", patch => {
     expect(createStudentSchema.safeParse({ ...student, ...patch }).success).toBe(false);
   });
 });

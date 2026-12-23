@@ -21,6 +21,8 @@ import {
   type AdminLoginBody,
   type AdminRefreshBody,
   type AdminSignupBody,
+  adminVerifyEmailBodySchema,
+  type AdminVerifyEmailBody,
 } from "./dto/admin-auth.schemas";
 
 /**
@@ -54,7 +56,7 @@ export class AdminAuthController {
   @ApiOperation({
     summary: "Admin login (email/password)",
     description:
-      "`ADMIN`, `SUPER_ADMIN` and `TEACHER` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
+      "`ADMIN` and `TEACHER` accounts may sign in. Returns `{ accessToken, refreshToken, user }`.",
   })
   @ApiZodBody(adminLoginBodySchema)
   login(
@@ -86,6 +88,13 @@ export class AdminAuthController {
     @Body(new ZodValidationPipe(adminRefreshBodySchema)) body: AdminRefreshBody
   ) {
     return this.auth.logout(body.refreshToken);
+  }
+
+  @Post("verify-email")
+  @HttpCode(200)
+  @ApiZodBody(adminVerifyEmailBodySchema)
+  verifyEmail(@Body(new ZodValidationPipe(adminVerifyEmailBodySchema)) body: AdminVerifyEmailBody) {
+    return this.auth.verifyEmail(body);
   }
 
   @Get("me")

@@ -3,7 +3,6 @@ import bcrypt from "bcrypt";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { newId } from "../../common/ids";
 import type { JwtPayload } from "../auth/jwt";
-import { SUPER_ADMIN_SUBJECT } from "../super-admin/super-admin.config";
 import { AccessService } from "./access.service";
 import type { AccountQuery, AccountUpdate, AssignmentInput, UpdateSchoolInput, CreateClassInput, UpdateClassInput,
   CreateSectionInput, CreateSubjectInput, UpdateSubjectInput } from "./dto/management.schemas";
@@ -12,20 +11,7 @@ import type { AccountQuery, AccountUpdate, AssignmentInput, UpdateSchoolInput, C
 export class ManagementService {
   constructor(@Inject(DbService) private readonly db: DbService, @Inject(AccessService) private readonly access: AccessService) {}
 
-  superAdmin(actor: JwtPayload) {
-    if (actor.role !== "SUPER_ADMIN" || actor.sub !== SUPER_ADMIN_SUBJECT) {
-      throw new ForbiddenException({ error: "Platform administrator access required" });
-    }
-  }
-
   async school(actor: JwtPayload, requested?: string) {
-    if (actor.role === "SUPER_ADMIN") {
-      this.superAdmin(actor);
-      if (!requested) throw new BadRequestException({ error: "Select an organisation" });
-      const school = await this.db.queryOne(`SELECT id FROM "School" WHERE id=$1`, [requested]);
-      if (!school) throw new NotFoundException({ error: "Organisation not found" });
-      return requested;
-    }
     const staff = await this.access.staff(actor.sub);
     if (staff.role !== "ADMIN" || (requested && requested !== staff.schoolId)) {
       throw new ForbiddenException({ error: "Principal access to your own school is required" });
@@ -164,21 +150,35 @@ export class ManagementService {
 
   async accounts(actor: JwtPayload, q: AccountQuery) {
     const schoolId = await this.school(actor, q.schoolId);
-    const params = [schoolId, q.role ?? null, q.classId ?? null, q.search ? `%${q.search}%` : null];
+    const params = [schoolId, q.role ?? null, q.classId ?? null, q.search ? `%${q.search}%` : null, q.section ?? null];
     const from = `FROM "User" u LEFT JOIN "StudentProfile" sp ON sp."userId"=u.id
       LEFT JOIN "AdminProfile" ap ON ap."userId"=u.id
       LEFT JOIN "SchoolClass" sc ON sc.id=sp."activeClassId"
       WHERE u.role IN ('STUDENT','TEACHER') AND COALESCE(sp."schoolId",ap."schoolId")=$1
       AND ($2::text IS NULL OR u.role::text=$2)
       AND ($3::text IS NULL OR sp."activeClassId"=$3)
-      AND ($4::text IS NULL OR u.name ILIKE $4 OR u.email ILIKE $4)`;
-    const [rows, total] = await Promise.all([
+      AND ($4::text IS NULL OR u.name ILIKE $4 OR u.email ILIKE $4)
+      AND ($5::text IS NULL OR sp.section = $5)`;
+    const [rows, total, stats] = await Promise.all([
       this.db.query(`SELECT u.id,u.name,u.email,u.role,u."isActive",sp."activeClassId" AS "classId",
-        sc.title AS "className",sp.section ${from} ORDER BY u.name,u.id LIMIT 50 OFFSET $5`,
+        sc.title AS "className",sp.section ${from} ORDER BY u.name,u.id LIMIT 50 OFFSET $6`,
       [...params, (q.page - 1) * 50]),
       this.db.queryOne<{ total: number }>(`SELECT COUNT(*)::int AS total ${from}`, params),
+      this.db.queryOne<{ students: number; teachers: number }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE u.role='STUDENT')::int AS students,
+           COUNT(*) FILTER (WHERE u.role='TEACHER')::int AS teachers
+         ${from}`,
+        params,
+      ),
     ]);
-    return { items: rows.rows, total: total?.total ?? 0, page: q.page };
+    const totalCount = total?.total ?? 0;
+    return {
+      items: rows.rows,
+      total: totalCount,
+      page: q.page,
+      stats: { total: totalCount, students: stats?.students ?? 0, teachers: stats?.teachers ?? 0 },
+    };
   }
 
   private async target(actor: JwtPayload, id: string) {
@@ -270,19 +270,4 @@ export class ManagementService {
       `SELECT organisation_signup_enabled AS "organisationSignupEnabled" FROM application_settings WHERE id=1`);
   }
 
-  async updateSettings(actor: JwtPayload, enabled: boolean) {
-    this.superAdmin(actor);
-    await this.db.query(`UPDATE application_settings SET organisation_signup_enabled=$1,updated_at=NOW(),updated_by=$2 WHERE id=1`, [enabled, actor.sub]);
-    return this.settings();
-  }
-
-  async events(actor: JwtPayload, page: number, outcome?: string) {
-    this.superAdmin(actor);
-    const [items, total] = await Promise.all([
-      this.db.query(`SELECT e.*,u.name AS "actorName" FROM security_events e LEFT JOIN "User" u ON u.id=e.actor_id
-        WHERE ($1::text IS NULL OR e.outcome=$1) ORDER BY e.created_at DESC,e.id DESC LIMIT 50 OFFSET $2`, [outcome ?? null, (page - 1) * 50]),
-      this.db.queryOne<{ total: number }>(`SELECT COUNT(*)::int AS total FROM security_events WHERE ($1::text IS NULL OR outcome=$1)`, [outcome ?? null]),
-    ]);
-    return { items: items.rows, total: total?.total ?? 0, page };
-  }
 }

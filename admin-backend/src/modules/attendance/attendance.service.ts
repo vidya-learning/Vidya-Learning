@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { newId } from "../../common/ids";
 import { AccessService } from "../management/access.service";
-import { clientQuery, DbService, SQL_NOW_UTC } from "../../db/db.service";
+import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import type { MarkAttendanceInput } from "./dto/attendance.schemas";
 
 export type AttendanceDayStatus = "present" | "half_day" | "absent";
@@ -132,6 +132,17 @@ export class AttendanceService {
   }
 
   async markSessionAttendance(staffUserId: string, input: MarkAttendanceInput) {
+    const parsedDate = new Date(`${input.date}T00:00:00.000Z`);
+    if (
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== input.date ||
+      input.date > todayIso()
+    ) {
+      throw new BadRequestException({
+        error: "Attendance date must be a valid date no later than today",
+      });
+    }
+
     const actor = await this.access.classAccess(staffUserId, input.classId);
     const cls = await this.db.queryOne<{ id: string }>(
       `SELECT "id" FROM "SchoolClass" WHERE "id" = $1`,
@@ -139,45 +150,41 @@ export class AttendanceService {
     );
     if (!cls) throw new NotFoundException({ error: "Class not found" });
 
-    const uniqueIds = Array.from(new Set(input.entries.map((e) => e.studentId)));
+    const studentIds = input.entries.map((entry) => entry.studentId);
     const { rows: validUsers } = await this.db.query<{ id: string }>(
       `SELECT u."id" FROM "User" u JOIN "StudentProfile" sp ON sp."userId"=u.id
        WHERE u."id" = ANY($1::text[]) AND u."role" = 'STUDENT' AND u."isActive"
        AND sp."schoolId"=$2 AND sp."activeClassId"=$3`,
-      [uniqueIds, actor.schoolId, input.classId]
+      [studentIds, actor.schoolId, input.classId]
     );
-    if (validUsers.length !== uniqueIds.length) {
+    if (validUsers.length !== studentIds.length) {
       throw new BadRequestException({ error: "One or more student ids are invalid" });
     }
 
     const isMorning = input.session === "morning";
-    await this.db.tx(async (client) => {
-      for (const entry of input.entries) {
-        const morningVal = isMorning ? entry.present : null;
-        const afternoonVal = isMorning ? null : entry.present;
-        const updateCol = isMorning ? `"morning"` : `"afternoon"`;
-        await clientQuery(
-          client,
-          `INSERT INTO "attendance_records"
-             ("id", "student_id", "class_id", "attendance_date", "morning", "afternoon", "marked_by", "updated_at")
-           VALUES ($1, $2, $3, $4::date, $5, $6, $7, ${SQL_NOW_UTC})
-           ON CONFLICT ("student_id", "attendance_date") DO UPDATE SET
-             "class_id" = EXCLUDED."class_id",
-             ${updateCol} = ${isMorning ? 'EXCLUDED."morning"' : 'EXCLUDED."afternoon"'},
-             "marked_by" = EXCLUDED."marked_by",
-             "updated_at" = ${SQL_NOW_UTC}`,
-          [
-            newId(),
-            entry.studentId,
-            input.classId,
-            input.date,
-            morningVal,
-            afternoonVal,
-            staffUserId,
-          ]
-        );
-      }
-    });
+    const updateCol = isMorning ? `"morning"` : `"afternoon"`;
+    const insertMorning = isMorning ? "entry.present" : "NULL";
+    const insertAfternoon = isMorning ? "NULL" : "entry.present";
+    await this.db.query(
+      `INSERT INTO "attendance_records"
+         ("id", "student_id", "class_id", "attendance_date", "morning", "afternoon", "marked_by", "updated_at")
+       SELECT entry.id, entry.student_id, $4, $5::date,
+              ${insertMorning}, ${insertAfternoon}, $6, ${SQL_NOW_UTC}
+         FROM unnest($1::text[], $2::text[], $3::boolean[]) AS entry(id, student_id, present)
+       ON CONFLICT ("student_id", "attendance_date") DO UPDATE SET
+         "class_id" = EXCLUDED."class_id",
+         ${updateCol} = EXCLUDED.${updateCol},
+         "marked_by" = EXCLUDED."marked_by",
+         "updated_at" = ${SQL_NOW_UTC}`,
+      [
+        input.entries.map(() => newId()),
+        studentIds,
+        input.entries.map((entry) => entry.present),
+        input.classId,
+        input.date,
+        staffUserId,
+      ]
+    );
 
     const roster = await this.getClassRoster(staffUserId, input.classId, input.date);
     return {

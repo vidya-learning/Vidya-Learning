@@ -18,7 +18,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import Colors from '../constants/colors';
 import { HeaderBar } from '../components/navigation';
-import { PageIntro, HoverCard } from '../components/common';
+import { PageIntro, HoverCard, SiblingSwitcherModal } from '../components/common';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useAuth } from '../hooks/useAuth';
 import { getClasses } from '../services/curriculumService';
@@ -81,7 +81,8 @@ const ensureMediaPermission = async (kind: keyof typeof MEDIA_COPY): Promise<boo
 
 export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const dispatch = useAppDispatch();
-  const { user, logout } = useAuth();
+  const { user, logout, siblings, switchingSibling, switchSibling } = useAuth();
+  const [showSiblingModal, setShowSiblingModal] = useState(false);
   const { profile, progressMap, saveProfile, refreshData } = useLearningProgress();
   const [offlineSync, setOfflineSync] = useState(true);
   // Derived from the profile so the UI updates when the profile loads or
@@ -284,6 +285,63 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           </View>
         </HoverCard>
+
+        {/* Sibling Switcher Card */}
+        <View className="bg-white rounded-[22px] p-4 border border-border shadow-sm gap-3">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 pr-2">
+              <Text className="font-manrope-extrabold text-sm text-textPrimary">
+                Switch Child ({siblings.length || 1})
+              </Text>
+              <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
+                One parent phone for 2+ kids
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setShowSiblingModal(true)}
+              activeOpacity={0.8}
+              className="flex-row items-center gap-1 bg-palePeach px-3 py-1.5 rounded-full border border-border"
+            >
+              <MaterialIcons name="swap-horiz" size={14} color={Colors.primary} />
+              <Text className="font-manrope-bold text-xs text-primary">Switch / Add</Text>
+            </TouchableOpacity>
+          </View>
+
+          {siblings.length > 1 ? (
+            <View className="flex-row flex-wrap gap-2">
+              {siblings.map((child) => (
+                <TouchableOpacity
+                  key={child.id}
+                  disabled={switchingSibling || child.isCurrent}
+                  onPress={() => {
+                    void switchSibling(child.id).catch((err) =>
+                      showAlert(
+                        'Switch Child',
+                        err instanceof Error ? err.message : 'Could not switch child.'
+                      )
+                    );
+                  }}
+                  className={`px-3 py-1.5 rounded-full border ${
+                    child.isCurrent ? 'bg-primary border-primary' : 'bg-surfaceSoft border-border'
+                  }`}
+                >
+                  <Text
+                    className={`font-manrope-bold text-xs ${
+                      child.isCurrent ? 'text-white' : 'text-textPrimary'
+                    }`}
+                  >
+                    {child.name} {child.grade ? `(Cl ${child.grade})` : ''}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <SiblingSwitcherModal
+          visible={showSiblingModal}
+          onClose={() => setShowSiblingModal(false)}
+        />
 
         {/* Student Personal Details Card */}
         <View className="gap-2.5">

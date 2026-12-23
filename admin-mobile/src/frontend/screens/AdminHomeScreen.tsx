@@ -55,7 +55,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
     setLoadingStats(true);
     setStatsError('');
     try {
-      setStats(await managementClient(false).dashboard());
+      setStats(await managementClient().dashboard());
     } catch {
       setStatsError('Could not refresh dashboard data');
     } finally {
@@ -200,7 +200,7 @@ export const AdminHomeScreen: React.FC<NativeStackScreenProps<RootStackParamList
           </Text>
           <Text className="font-manrope-bold text-sm text-textPrimary">{user?.email}</Text>
           <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">
-            {user?.role === 'TEACHER' ? 'Teacher' : user?.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Admin / Principal'}
+            {user?.role === 'TEACHER' ? 'Teacher' : 'Admin / Principal'}
           </Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')}
             className="mt-3 h-10 rounded-xl bg-primary items-center justify-center">

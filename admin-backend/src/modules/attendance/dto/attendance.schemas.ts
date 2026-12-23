@@ -28,6 +28,10 @@ export const markAttendanceSchema = z.object({
     )
     .min(1)
     .max(300),
+}).superRefine((input, ctx) => {
+  if (new Set(input.entries.map((entry) => entry.studentId)).size !== input.entries.length) {
+    ctx.addIssue({ code: "custom", path: ["entries"], message: "Student ids must be unique" });
+  }
 });
 
 export const myAttendanceQuerySchema = z.object({
