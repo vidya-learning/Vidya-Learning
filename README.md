@@ -185,8 +185,10 @@ Run `npm run db:seed` in `student-backend/` (the migration/seed owner) first.
 | Student not onboarded | `meera.iyer@vidya.test` | `StudentDemo1!` | Onboarding flow |
 | Principal/admin | `principal@vidya.test` | `PrincipalDemo1!` | Admin dashboard and management |
 | Teacher | `teacher@vidya.test` | `TeacherDemo1!` | Teacher workspace |
-| Platform operator | Configure `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in `superadmin-backend/.env` | Platform console |
+| Platform operator | `superadmin@vidya.app` | `SuperAdmin@123` | Local platform console; override with `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` in `superadmin-backend/.env` |
 
+These platform credentials are development defaults, not seeded database data.
+Override them in `superadmin-backend/.env` and never use the defaults in production.
 The seed is idempotent and can be run again to restore demo data.
 
 ## Navigation and UX
