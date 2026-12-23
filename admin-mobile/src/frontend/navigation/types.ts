@@ -7,6 +7,7 @@ export type RootStackParamList = {
   EditProfile: undefined;
   SuperAdminLogin: undefined;
   SuperAdminHome: undefined;
+  SuperAdminOrganisations: undefined;
   SuperAdminCreateOrganisation: undefined;
   SuperAdminEditOrganisation: { organisationId: string };
   Attendance: undefined;

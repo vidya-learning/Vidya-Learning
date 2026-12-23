@@ -10,7 +10,7 @@ import { isPasswordReused } from "../../common/password-policy";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/** sha256 hex digest �?" refresh tokens are only ever stored hashed. */
+/** sha256 hex digest -- refresh tokens are only ever stored hashed. */
 export const hashRefreshToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 
@@ -36,7 +36,7 @@ const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt", 
   (SELECT s."isActive" FROM "StudentProfile" sp JOIN "School" s ON s.id=sp."schoolId" WHERE sp."userId"="User"."id" LIMIT 1) AS "schoolActive"`;
 
 /**
- * Student auth service �?" login, refresh (rotating), logout, session (`me`).
+ * Student auth service -- login, refresh (rotating), logout, session (`me`).
  *
  * Registration / OTP / forgot-password are intentionally NOT implemented:
  * accounts are provisioned by the school.
@@ -79,7 +79,7 @@ export class AuthService {
       [email]
     );
     if (!user || user.role !== "STUDENT") {
-      // Same message for missing/non-student �?" avoid account enumeration.
+      // Same message for missing/non-student -- avoid account enumeration.
       this.fail("Invalid email or password", 401);
     }
 
@@ -202,7 +202,7 @@ export class AuthService {
 
   /**
    * Rotate a refresh token: the presented token is revoked atomically and a new
-   * access + refresh pair is issued. Revoked/expired/unknown tokens �+' 401.
+   * access + refresh pair is issued. Revoked/expired/unknown tokens -> 401.
    */
   async refresh(refreshToken: string) {
     const tokenHash = hashRefreshToken(refreshToken);

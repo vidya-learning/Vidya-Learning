@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { describe, expect, it, vi } from "vitest";
-import { OrganisationsService, buildPrincipalEmail } from "../src/modules/super-admin/organisations.service";
+import { OrganisationsService, buildPrincipalEmail, buildOrgDomain } from "../src/modules/super-admin/organisations.service";
 
 const makeDb = () => ({
   query: vi.fn(),
@@ -15,6 +15,7 @@ describe("super admin organisations", () => {
     db.tx.mockImplementation(async (fn: (client: any) => Promise<unknown>) => {
       const client = {
         query: vi.fn()
+          .mockResolvedValueOnce({ rows: [] }) // organisation domain uniqueness
           .mockResolvedValueOnce({ rows: [] }) // principal email uniqueness
           .mockResolvedValueOnce({ rows: [{ next: "ORG000007" }] }) // next org code
           .mockResolvedValueOnce({
@@ -22,6 +23,7 @@ describe("super admin organisations", () => {
               {
                 id: "school-1",
                 orgCode: "ORG000007",
+                orgDomain: "zphs.org",
                 name: "ZPHS Gajuwaka",
                 udiseCode: "AP-VSP-001",
                 board: "CBSE",
@@ -63,6 +65,7 @@ describe("super admin organisations", () => {
 
     expect(result.organisation).toMatchObject({
       orgCode: "ORG000007",
+      orgDomain: "zphs.org",
       schoolName: "ZPHS Gajuwaka",
       schoolCode: "AP-VSP-001",
       board: "CBSE",
@@ -81,8 +84,8 @@ describe("super admin organisations", () => {
   });
 
   it("builds principal email using <=8 char short name", () => {
-    expect(buildPrincipalEmail("zphs")).toBe("principal@zphs.org");
-    expect(buildPrincipalEmail("StMarysX")).toBe("principal@stmarysx.org");
+    expect(buildPrincipalEmail(buildOrgDomain("zphs"))).toBe("principal@zphs.org");
+    expect(buildPrincipalEmail(buildOrgDomain("StMarysX"))).toBe("principal@stmarysx.org");
   });
 
   it("rejects a duplicate school code", async () => {

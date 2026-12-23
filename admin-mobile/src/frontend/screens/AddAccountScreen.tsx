@@ -35,7 +35,7 @@ export function AddAccountScreen({ route, navigation }: Props) {
   const suggested = useMemo(() => {
     const base = normalizeUsername((name.split(/\s+/).filter(Boolean)[0] || ''));
     if (!base) return '';
-    if (RESERVED.has(base) || base.startsWith('admin') || base.startsWith('superadmin')) return `${base}1`;
+    if (hasReservedKeyword(base)) return `${base}1`;
     return base;
   }, [name]);
 
