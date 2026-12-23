@@ -56,9 +56,6 @@ type SiblingRow = {
   parentPhone: string | null;
 };
 
-const USER_COLUMNS = `"id", "email", "role", "passwordHash", "emailVerifiedAt", "isActive", "tokenVersion"`;
-
-
 @Injectable()
 export class AuthService {
   constructor(
@@ -358,6 +355,9 @@ export class AuthService {
     if (!target.emailVerifiedAt || target.isActive === false) {
       this.fail("Account not active. Contact your school.", 403);
     }
+    if (target.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
+    }
     if (target.id === currentUserId) {
       this.fail("This child is already signed in.", 400);
     }
@@ -459,6 +459,9 @@ export class AuthService {
     );
     if (!target || target.role !== "STUDENT" || !target.emailVerifiedAt || target.isActive === false) {
       this.fail("Child account is not active. Contact your school.", 403);
+    }
+    if (target.schoolActive === false) {
+      this.fail("This organisation has been deactivated. Contact the platform administrator.", 403);
     }
 
     if (input.refreshToken && input.studentId !== currentUserId) {
