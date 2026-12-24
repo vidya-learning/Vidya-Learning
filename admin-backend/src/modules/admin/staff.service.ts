@@ -4,7 +4,11 @@ import { newId } from "../../common/ids";
 import { DbService, SQL_NOW_UTC } from "../../db/db.service";
 import { AdminAuthService } from "./admin-auth.service";
 import { isStaffRole } from "./staff-role.guard";
-import type { CreateStudentInput, CreateTeacherInput, UpdateStaffProfileInput } from "./dto/staff.schemas";
+import {
+  createStudentSchema, createTeacherSchema,
+  type BulkCreateAccountsInput, type CreateStudentInput, type CreateTeacherInput,
+  type UpdateStaffProfileInput,
+} from "./dto/staff.schemas";
 import { isPasswordReused } from "../../common/password-policy";
 import { MailerService } from "../../mailer/mailer.service";
 import { createHash, randomInt } from "node:crypto";
@@ -86,6 +90,32 @@ export class StaffService {
 
   async createTeacher(actorId: string, input: CreateTeacherInput) {
     return this.createAccount(actorId, input, "TEACHER");
+  }
+
+  async bulkCreate(actorId: string, input: BulkCreateAccountsInput) {
+    const results: { row: number; success: boolean; user?: { id: string; name: string; email: string; role: "STUDENT" | "TEACHER"; schoolId: string }; error?: string }[] = [];
+    const schema = input.role === "STUDENT" ? createStudentSchema : createTeacherSchema;
+    for (const [index, raw] of input.accounts.entries()) {
+      const parsed = schema.safeParse(raw);
+      if (!parsed.success) {
+        results.push({ row: index + 2, success: false, error: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") });
+        continue;
+      }
+      try {
+        const created = input.role === "STUDENT"
+          ? await this.createStudent(actorId, parsed.data as CreateStudentInput)
+          : await this.createTeacher(actorId, parsed.data as CreateTeacherInput);
+        results.push({ row: index + 2, success: true, user: created.user });
+      } catch (error) {
+        const response = error instanceof HttpException ? error.getResponse() : null;
+        const message = typeof response === "object" && response && "error" in response
+          ? String(response.error)
+          : error instanceof Error ? error.message : "Could not create account";
+        results.push({ row: index + 2, success: false, error: message });
+      }
+    }
+    const createdCount = results.filter(result => result.success).length;
+    return { total: results.length, createdCount, failedCount: results.length - createdCount, results };
   }
 
   private async createAccount(

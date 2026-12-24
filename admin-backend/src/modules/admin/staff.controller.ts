@@ -7,7 +7,8 @@ import { AdminRoleGuard } from "./admin-role.guard";
 import { StaffRoleGuard } from "./staff-role.guard";
 import { StaffService } from "./staff.service";
 import {
-  createStudentSchema, createTeacherSchema, updateStaffProfileSchema,
+  bulkCreateAccountsSchema, createStudentSchema, createTeacherSchema, updateStaffProfileSchema,
+  type BulkCreateAccountsInput,
   type CreateStudentInput, type CreateTeacherInput, type UpdateStaffProfileInput,
 } from "./dto/staff.schemas";
 
@@ -31,6 +32,14 @@ export class StaffController {
   createTeacher(@Req() req: AuthedRequest,
     @Body(new ZodValidationPipe(createTeacherSchema)) body: CreateTeacherInput) {
     return this.staff.createTeacher(req.user!.sub, body);
+  }
+
+  @Post("accounts/bulk")
+  @UseGuards(AdminRoleGuard)
+  @ApiZodBody(bulkCreateAccountsSchema)
+  bulkCreate(@Req() req: AuthedRequest,
+    @Body(new ZodValidationPipe(bulkCreateAccountsSchema)) body: BulkCreateAccountsInput) {
+    return this.staff.bulkCreate(req.user!.sub, body);
   }
 
   @Patch("profile")

@@ -4,6 +4,7 @@ export type RootStackParamList = {
   Signup: undefined;
   Home: undefined;
   AddAccount: { role: 'STUDENT' | 'TEACHER' };
+  BulkAccounts: undefined;
   EditProfile: undefined;
   Attendance: undefined;
   Announcements: undefined;
