@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
 import { MaterialIcons } from '@expo/vector-icons';
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/universal-single-thread';
 import type { RootStackParamList } from '../navigation/types';
 import { useAdminAuth } from '../../backend/hooks/useAdminAuth';
 import { getApiErrorMessage, staffApi } from '../../backend/api/apiClient';
@@ -24,13 +24,57 @@ const headers: Record<Role, string[]> = {
 };
 const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
 
-async function readWorkbook(uri: string, webFile?: File): Promise<XLSX.WorkBook> {
-  const bytes = webFile ? await webFile.arrayBuffer() : await (await fetch(uri)).arrayBuffer();
-  return XLSX.read(bytes, { type: 'array', raw: false });
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  const input = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+
+  for (let index = 0; index < input.length; index += 1) {
+    const char = input[index];
+    if (quoted) {
+      if (char === '"' && input[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        field += char;
+      }
+    } else if (char === '"' && field.length === 0) {
+      quoted = true;
+    } else if (char === ',') {
+      row.push(field);
+      field = '';
+    } else if (char === '\n' || char === '\r') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      if (char === '\r' && input[index + 1] === '\n') index += 1;
+    } else {
+      field += char;
+    }
+  }
+
+  if (field.length || row.length || (input.length > 0 && !/[\r\n]$/.test(input))) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
 }
 
-function normalizeRows(sheet: XLSX.WorkSheet, role: Role): Row[] {
-  const grid = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: false });
+async function readRows(uri: string, extension: string, webFile?: File): Promise<unknown[][]> {
+  if (extension === 'csv') {
+    const text = webFile ? await webFile.text() : await (await fetch(uri)).text();
+    return parseCsv(text);
+  }
+  const bytes = webFile ? await webFile.arrayBuffer() : await (await fetch(uri)).arrayBuffer();
+  return readSheet(bytes);
+}
+
+function normalizeRows(grid: unknown[][], role: Role): Row[] {
   if (grid.length < 2) throw new Error('The file needs a header row and at least one account row.');
   const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
   const aliases: Record<string, string> = { parentmobile: 'parentphone', phonenumber: 'phone', class: 'grade' };
@@ -72,19 +116,17 @@ export function BulkAccountsScreen({ navigation }: Props) {
     setError(''); setResult(null); setRows([]); setFileName('');
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'],
+        type: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         copyToCacheDirectory: true,
         multiple: false,
       });
       if (picked.canceled || !picked.assets[0]) return;
       const asset = picked.assets[0];
       const ext = (asset.name.split('.').pop() || '').toLowerCase();
-      if (!['csv', 'xlsx', 'xls'].includes(ext)) throw new Error('Choose a .csv, .xlsx, or .xls file.');
+      if (!['csv', 'xlsx'].includes(ext)) throw new Error('Choose a .csv or .xlsx file.');
       if ((asset.size ?? 0) > 5 * 1024 * 1024) throw new Error('File size limit is 5 MB.');
-      const workbook = await readWorkbook(asset.uri, (asset as typeof asset & { file?: File }).file);
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      if (!firstSheet) throw new Error('The selected file has no worksheet.');
-      const parsed = normalizeRows(firstSheet, role);
+      const grid = await readRows(asset.uri, ext, (asset as typeof asset & { file?: File }).file);
+      const parsed = normalizeRows(grid, role);
       if (!parsed.length) throw new Error('No account rows were found.');
       if (parsed.length > 500) throw new Error('Import up to 500 accounts per file.');
       setRows(parsed);
@@ -139,7 +181,7 @@ export function BulkAccountsScreen({ navigation }: Props) {
       <TouchableOpacity onPress={() => void pickFile()} className="rounded-2xl border border-dashed border-primary bg-white p-5 items-center mb-3" accessibilityRole="button">
         <MaterialIcons name="upload-file" size={28} color="#B95136" />
         <Text className="font-manrope-bold text-sm text-textPrimary mt-2">{fileName || 'Choose CSV or Excel file'}</Text>
-        <Text className="text-textSecondary text-xs mt-1">.csv, .xlsx, .xls · up to 500 rows · 5 MB</Text>
+        <Text className="text-textSecondary text-xs mt-1">.csv, .xlsx · up to 500 rows · 5 MB</Text>
       </TouchableOpacity>
       {rows.length > 0 && <Text className="font-manrope-semibold text-sm text-textPrimary mb-3">Ready to import {rows.length} {role === 'STUDENT' ? 'students' : 'teachers'}.</Text>}
       <TouchableOpacity onPress={() => void upload()} disabled={!rows.length || busy} className={`rounded-xl p-4 items-center mb-4 ${rows.length && !busy ? 'bg-primary' : 'bg-border'}`} accessibilityRole="button" accessibilityState={{ disabled: !rows.length || busy }}>
