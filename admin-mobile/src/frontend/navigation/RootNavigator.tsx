@@ -10,6 +10,7 @@ import { AdminSignupScreen } from '../screens/AdminSignupScreen';
 import { AdminHomeScreen } from '../screens/AdminHomeScreen';
 import { TeacherHomeScreen } from '../screens/TeacherHomeScreen';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
+import { BulkAccountsScreen } from '../screens/BulkAccountsScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { AttendanceUploadScreen } from '../screens/AttendanceUploadScreen';
 import { AnnouncementsScreen } from '../screens/AnnouncementsScreen';
@@ -58,6 +59,7 @@ export const RootNavigator: React.FC = () => {
             options={{ animation: 'fade' }}
           />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
+          <Stack.Screen name="BulkAccounts" component={BulkAccountsScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
           <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
           <Stack.Screen name="Results" component={ResultsScreen} />

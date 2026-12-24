@@ -41,6 +41,11 @@ export const updateStaffProfileSchema = z.object({
   currentPassword: z.string().min(1).max(128).optional(),
   newPassword: password.optional(),
 }).strict();
+export const bulkCreateAccountsSchema = z.object({
+  role: z.enum(["STUDENT", "TEACHER"]),
+  accounts: z.array(z.unknown()).min(1).max(500),
+}).strict();
 export type CreateStudentInput = z.infer<typeof createStudentSchema>;
 export type CreateTeacherInput = z.infer<typeof createTeacherSchema>;
 export type UpdateStaffProfileInput = z.infer<typeof updateStaffProfileSchema>;
+export type BulkCreateAccountsInput = z.infer<typeof bulkCreateAccountsSchema>;

@@ -36,6 +36,18 @@ export const ADMIN_TOKEN_KEY = '@vidya_admin_auth_token';
 export const ADMIN_REFRESH_TOKEN_KEY = '@vidya_admin_refresh_token';
 export const ADMIN_USER_KEY = '@vidya_admin_user';
 
+export interface BulkCreateAccountsResponse {
+  total: number;
+  createdCount: number;
+  failedCount: number;
+  results: {
+    row: number;
+    success: boolean;
+    user?: { id: string; name: string; email: string; role: 'STUDENT' | 'TEACHER'; schoolId: string };
+    error?: string;
+  }[];
+}
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1']);
 
 const isLoopbackHost = (host: string): boolean =>
@@ -92,7 +104,9 @@ export const getApiBaseUrl = (): string => {
     if (envUrl) {
       try {
         const parsed = new URL(envUrl);
-        if (parsed.protocol === 'https:' && !isLanHost(parsed.hostname)) {
+        const secureRemoteUrl = parsed.protocol === 'https:' && !isLanHost(parsed.hostname);
+        const localHttpOverride = parsed.protocol === 'http:' && isLanHost(parsed.hostname);
+        if (secureRemoteUrl || localHttpOverride) {
           return envUrl.replace(/\/$/, '');
         }
       } catch {
@@ -297,6 +311,10 @@ export const staffApi = {
   },
   createTeacher: async (input: CreateTeacherInput): Promise<CreatedAccountResponse> => {
     const res = await api.post<CreatedAccountResponse>('/api/v1/admin/teachers', input);
+    return res.data;
+  },
+  bulkCreate: async (input: { role: 'STUDENT' | 'TEACHER'; accounts: Record<string, string | number>[] }): Promise<BulkCreateAccountsResponse> => {
+    const res = await api.post<BulkCreateAccountsResponse>('/api/v1/admin/accounts/bulk', input);
     return res.data;
   },
   updateProfile: async (input: UpdateStaffProfileInput): Promise<UpdateStaffProfileResponse> => {
