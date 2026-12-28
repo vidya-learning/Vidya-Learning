@@ -1,4 +1,5 @@
 import { superAdminApi } from './superAdminClient';
+import type { OrgStatsResponse } from '../types/organisation';
 
 const api = superAdminApi;
 
@@ -24,7 +25,18 @@ export type SchoolProfile = {
 };
 export type SecurityEvent = {
   id: string; actor_id: string | null; actor_role: string | null; actorName: string | null;
-  action: string; resource: string; outcome: string; status_code: number; created_at: string;
+  action: string; resource: string; outcome: string; status_code: number; source?: string | null; created_at: string;
+};
+export type TrendPoint = { key: string; label: string; students: number; teachers: number; total: number };
+export type PlatformOverview = {
+  stats: OrgStatsResponse;
+  weekly: TrendPoint[];
+  monthly: TrendPoint[];
+  recentEvents: SecurityEvent[];
+};
+export type PlatformNotification = {
+  id: string; title: string; message: string; actor_id: string | null;
+  recipient_count: number; created_at: string;
 };
 const base = '/api/v1/management';
 export const managementClient = (platform: boolean) => {
@@ -62,5 +74,10 @@ export const managementClient = (platform: boolean) => {
     saveSettings: async (organisationSignupEnabled: boolean) => client.patch(`${base}/settings`, { organisationSignupEnabled }),
     events: async (page: number, outcome?: string) =>
       (await client.get<{ items: SecurityEvent[]; total: number }>(`${base}/events`, { params: { page, outcome } })).data,
+    overview: async () => (await client.get<PlatformOverview>(`${base}/overview`)).data,
+    notifications: async (page: number) =>
+      (await client.get<{ items: PlatformNotification[]; total: number }>(`${base}/notifications`, { params: { page } })).data,
+    publishNotification: async (title: string, message: string) =>
+      (await client.post<{ id: string; recipientCount: number }>(`${base}/notifications`, { title, message })).data,
   };
 };

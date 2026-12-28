@@ -5,8 +5,7 @@ import { StaffFormLayout, FormMessage } from '../components/StaffFormLayout';
 import { FormField } from '../components/FormField';
 import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
 import { managementClient, type Assignment, type ManagedAccount, type Options, type SecurityEvent } from '../../backend/api/managementClient';
-import { getSuperAdminErrorMessage } from '../../backend/api/superAdminClient';
-import { superAdminOrgsApi } from '../../backend/api/superAdminClient';
+import { getSuperAdminErrorMessage, superAdminOrgsApi } from '../../backend/api/superAdminClient';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PlatformManagement'>;
