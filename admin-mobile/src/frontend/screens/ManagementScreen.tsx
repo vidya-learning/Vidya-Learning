@@ -23,7 +23,7 @@ const Choice = ({ label, selected, onPress, disabled = false }: {
 export const ManagementScreen: React.FC<Props> = ({ navigation, route }) => {
   const client = useMemo(() => managementClient(), []);
   const [mode, setMode] = useState<Mode>(route.params?.mode ?? 'accounts');
-  const [schoolId, setSchoolId] = useState('');
+  const [schoolId] = useState('');
   const [options, setOptions] = useState<Options>(emptyOptions);
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);

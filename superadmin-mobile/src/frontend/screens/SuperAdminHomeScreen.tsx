@@ -1,45 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Colors from '../constants/colors';
 import { useSuperAdminAuth } from '../../backend/hooks/useSuperAdminAuth';
-import { getSuperAdminErrorMessage, superAdminOrgsApi } from '../../backend/api/superAdminClient';
-import type { OrgStatsResponse } from '../../backend/types/organisation';
-import type { RootStackParamList } from '../navigation/types';
+import { managementClient, type PlatformOverview } from '../../backend/api/managementClient';
+import { getSuperAdminErrorMessage } from '../../backend/api/superAdminClient';
+import { TrendChart } from '../components/TrendChart';
+import type { SuperAdminTabParamList, SuperAdminTabScreenProps } from '../navigation/types';
 
-type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
-type Props = NativeStackScreenProps<RootStackParamList, 'SuperAdminHome'>;
+const formatTime = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+};
 
-const PLATFORM_ACTIONS: { icon: IconName; label: string; caption: string; route?: keyof RootStackParamList; mode?: 'accounts' | 'settings' | 'events' }[] = [
-  { icon: 'add-business', label: 'Create Organisation', caption: 'Provision a school + principal', route: 'SuperAdminCreateOrganisation' },
-  { icon: 'business', label: 'Organisations', caption: 'Search, modify, deactivate schools', route: 'SuperAdminOrganisations' },
-  { icon: 'settings', label: 'App Settings', caption: 'Platform configuration', route: 'PlatformManagement', mode: 'settings' },
-  { icon: 'security', label: 'Security Events', caption: 'Authentication & API outcomes', route: 'PlatformManagement', mode: 'events' },
-  { icon: 'manage-accounts', label: 'Accounts', caption: 'Filter by organisation & manage', route: 'PlatformManagement', mode: 'accounts' },
-  { icon: 'campaign', label: 'Platform Notices', caption: 'Broadcast to organisations' },
-];
-
-export const SuperAdminHomeScreen: React.FC<Props> = ({ navigation }) => {
+export const SuperAdminHomeScreen: React.FC<SuperAdminTabScreenProps> = () => {
   const insets = useSafeAreaInsets();
-  const { user, logout } = useSuperAdminAuth();
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [orgCount, setOrgCount] = useState(0);
-  const [stats, setStats] = useState<OrgStatsResponse | null>(null);
+  const tabNavigation = useNavigation<BottomTabNavigationProp<SuperAdminTabParamList>>();
+  const { user } = useSuperAdminAuth();
+  const [overview, setOverview] = useState<PlatformOverview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [orgRes, statsRes] = await Promise.all([superAdminOrgsApi.list(), superAdminOrgsApi.stats()]);
-      setOrgCount(orgRes.organisations.length);
-      setStats(statsRes);
+      setOverview(await managementClient(true).overview());
     } catch (err) {
-      setError(getSuperAdminErrorMessage(err, 'Could not load platform data.'));
+      setError(getSuperAdminErrorMessage(err, 'Could not load platform overview.'));
     } finally {
       setLoading(false);
     }
@@ -47,120 +38,124 @@ export const SuperAdminHomeScreen: React.FC<Props> = ({ navigation }) => {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 3500);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  const initials = (user?.name || 'S').split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+  const stats = overview?.stats;
+  const cards = [
+    { label: 'Organisations', value: stats?.organisations ?? 0, icon: 'business' as const },
+    { label: 'Active users', value: stats?.users ?? 0, icon: 'people' as const },
+    { label: 'Students', value: stats?.students ?? 0, icon: 'school' as const },
+    { label: 'Faculty', value: stats?.teachers ?? 0, icon: 'person' as const },
+  ];
 
   return (
-    <View className="flex-1 bg-white">
-      <ScrollView
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={Colors.primary} />}
-        contentContainerStyle={{ paddingTop: Math.max(insets.top, 20), paddingBottom: Math.max(insets.bottom, 28), paddingHorizontal: 20 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="flex-row items-center justify-between mb-5">
-          <View className="flex-1 pr-3">
-            <Text className="font-manrope-extrabold text-[10px] text-primary tracking-widest uppercase">Super Admin Console</Text>
-            <Text className="font-manrope-extrabold text-2xl text-textPrimary mt-1">{user?.name ? `Hello, ${user.name.split(' ')[0]}` : 'Welcome'}</Text>
-            <Text className="font-manrope-medium text-xs text-textSecondary mt-0.5">{user?.designation || 'Platform Super Administrator'}</Text>
-          </View>
-          <View className="w-12 h-12 rounded-2xl bg-primaryDark items-center justify-center shadow-sm">
-            <Text className="font-manrope-extrabold text-sm text-white">{initials || 'S'}</Text>
-          </View>
-        </View>
-
-        <View className="rounded-2xl bg-primaryDark p-5 mb-5 shadow-sm">
-          <View className="flex-row items-center gap-2 mb-1">
-            <MaterialIcons name="admin-panel-settings" size={18} color={Colors.primaryLight} />
-            <Text className="font-manrope-semibold text-[10px] text-primaryLight tracking-widest uppercase">Platform Control</Text>
-          </View>
-          <Text className="font-manrope-extrabold text-xl text-white">Every organisation, one console</Text>
-          <Text className="font-manrope-medium text-[11px] text-primaryLight/90 mt-2 leading-4">
-            Create schools, hand their credentials to principals, and keep the platform healthy. School activity stays with each organisation.
+    <ScrollView
+      className="flex-1 bg-white"
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={Colors.primary} />}
+      contentContainerStyle={{ paddingTop: 14, paddingBottom: Math.max(insets.bottom, 20) + 16, paddingHorizontal: 20 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View className="rounded-2xl bg-primaryDark p-4 mb-4">
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          <MaterialIcons name="admin-panel-settings" size={17} color={Colors.primaryLight} />
+          <Text className="font-manrope-semibold text-[10px] text-primaryLight uppercase tracking-widest">
+            Platform Control
           </Text>
         </View>
+        <Text className="font-manrope-extrabold text-lg text-white mt-1">
+          {user?.name ? `Hello, ${user.name.split(' ')[0]}` : 'Welcome'}
+        </Text>
+        <Text className="font-manrope-medium text-[11px] text-primaryLight/90 mt-1 leading-4">
+          Every organisation, one console. Track account growth and platform activity at a glance.
+        </Text>
+      </View>
 
-        <View className="flex-row mb-5" style={{ gap: 10 }}>
-          {[
-            { label: 'Organisations', value: String(stats?.organisations ?? orgCount ?? 0) },
-            { label: 'Platform users', value: String(stats?.users ?? 0) },
-            { label: 'Security alerts', value: String(stats?.failedEvents ?? 0) },
-          ].map((stat) => (
-            <View key={stat.label} className="flex-1 rounded-2xl border border-border bg-surfaceSoft px-3 py-4 items-center">
-              <Text className="font-manrope-extrabold text-xl text-primary">{stat.value}</Text>
-              <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5 text-center">{stat.label}</Text>
-            </View>
-          ))}
+      {error ? (
+        <View className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 flex-row items-center gap-2.5">
+          <MaterialIcons name="error-outline" size={19} color="#DC2626" />
+          <Text className="font-manrope-medium text-xs text-red-700 flex-1">{error}</Text>
         </View>
+      ) : null}
 
-        {error ? (
-          <View className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 flex-row items-center gap-2.5">
-            <MaterialIcons name="error-outline" size={20} color="#DC2626" />
-            <Text className="font-manrope-medium text-xs text-red-700 flex-1">{error}</Text>
-          </View>
-        ) : null}
-        {notice ? (
-          <View className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex-row items-center gap-2.5">
-            <MaterialIcons name="info-outline" size={20} color="#B45309" />
-            <Text className="font-manrope-medium text-xs text-amber-800 flex-1">{notice}</Text>
-          </View>
-        ) : null}
+      {loading && !overview ? <ActivityIndicator color={Colors.primary} className="mb-4" /> : null}
 
-        <Text className="font-manrope-bold text-base text-textPrimary mb-3">Platform Management</Text>
-        <View className="flex-row flex-wrap mb-6" style={{ gap: 10 }}>
-          {PLATFORM_ACTIONS.map((action) => (
-            <TouchableOpacity
-              key={action.label}
-              accessibilityRole="button"
-              onPress={() => {
-                setNotice(null);
-                if (action.route === 'PlatformManagement') navigation.navigate('PlatformManagement', { mode: action.mode });
-                else if (action.route) navigation.navigate(action.route as never);
-                else setNotice(`${action.label} arrives in the next milestone.`);
-              }}
-              activeOpacity={0.85}
-              className="rounded-2xl border border-border bg-white px-4 py-4"
-              style={{ width: '48%', flexGrow: 1 }}
-            >
-              <View className="w-10 h-10 rounded-xl bg-palePeach items-center justify-center mb-2.5">
-                <MaterialIcons name={action.icon} size={20} color={Colors.primary} />
-              </View>
-              <Text className="font-manrope-bold text-sm text-textPrimary">{action.label}</Text>
-              <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5 leading-4">{action.caption}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-                <View className="rounded-2xl border border-border bg-surfaceSoft px-4 py-4 mb-4">
-          <View className="flex-row items-center gap-2 mb-1.5">
-            <MaterialIcons name="swap-horiz" size={16} color={Colors.primary} />
-            <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest">How handover works</Text>
-          </View>
-          <Text className="font-manrope-medium text-[11px] text-textSecondary leading-4">
-            Each new organisation gets a principal login on its own organisation domain. The principal owns school accounts, classes, results and announcements. The Super Admin stays out of those activities.
-          </Text>
-        </View>
-
-        <View className="rounded-2xl border border-border bg-surfaceSoft px-4 py-4">
-          <Text className="font-manrope-semibold text-[10px] text-textMuted uppercase tracking-widest mb-2">Signed in as</Text>
-          <Text className="font-manrope-bold text-sm text-textPrimary">{user?.email}</Text>
-          <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">Super Administrator • Platform owner</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => void logout()}
-            activeOpacity={0.8}
-            className="mt-3 h-10 rounded-xl border border-borderSecondary bg-white items-center justify-center flex-row"
+      <View className="flex-row flex-wrap mb-4" style={{ gap: 10 }}>
+        {cards.map((card) => (
+          <View
+            key={card.label}
+            className="rounded-2xl border border-border bg-surfaceSoft p-3.5 items-center"
+            style={{ width: '48%', flexGrow: 1 }}
           >
-            <MaterialIcons name="logout" size={16} color={Colors.textSecondary} />
-            <Text className="font-manrope-bold text-xs text-textSecondary ml-1.5">Sign Out</Text>
-          </TouchableOpacity>
+            <MaterialIcons name={card.icon} size={19} color={Colors.primary} />
+            <Text className="font-manrope-extrabold text-xl text-primary mt-1.5">{card.value}</Text>
+            <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5">{card.label}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View className="rounded-2xl border border-border bg-surfaceSoft px-4 py-3 mb-4 flex-row items-center justify-between">
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          <MaterialIcons name="security" size={18} color={Colors.error} />
+          <Text className="font-manrope-semibold text-xs text-textPrimary">Security alerts</Text>
         </View>
-      </ScrollView>
-    </View>
+        <Text className="font-manrope-extrabold text-sm text-error">{stats?.failedEvents ?? 0}</Text>
+      </View>
+
+      <Text className="font-manrope-extrabold text-sm text-textPrimary mb-2">Accounts created</Text>
+      <TrendChart
+        title="Last 7 days"
+        subtitle="Daily student and faculty account creations"
+        points={overview?.weekly ?? []}
+      />
+      <TrendChart
+        title="Last 6 months"
+        subtitle="Monthly account creation trend"
+        points={overview?.monthly ?? []}
+      />
+
+      <View className="flex-row items-center justify-between mb-3">
+        <Text className="font-manrope-extrabold text-sm text-textPrimary">History</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => tabNavigation.navigate('AppSettings')}
+          className="flex-row items-center"
+        >
+          <Text className="font-manrope-bold text-[11px] text-primary">View all logs</Text>
+          <MaterialIcons name="chevron-right" size={16} color={Colors.primary} />
+        </TouchableOpacity>
+      </View>
+      <View className="rounded-2xl border border-border bg-white p-4 mb-4">
+        {!loading && (overview?.recentEvents.length ?? 0) === 0 ? (
+          <Text className="font-manrope-medium text-xs text-textSecondary">No recent platform events.</Text>
+        ) : null}
+        {overview?.recentEvents.map((event, index) => (
+          <View
+            key={event.id}
+            className={`flex-row items-start py-2.5 ${index > 0 ? 'border-t border-border' : ''}`}
+            style={{ gap: 10 }}
+          >
+            <View
+              className={`w-8 h-8 rounded-full items-center justify-center ${event.outcome === 'failure' ? 'bg-red-50' : 'bg-successBg'}`}
+            >
+              <MaterialIcons
+                name={event.outcome === 'failure' ? 'error-outline' : 'check-circle-outline'}
+                size={17}
+                color={event.outcome === 'failure' ? Colors.error : Colors.success}
+              />
+            </View>
+            <View className="flex-1">
+              <Text className="font-manrope-bold text-xs text-textPrimary" numberOfLines={1}>
+                {event.action}
+              </Text>
+              <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5" numberOfLines={1}>
+                {event.actorName || event.actor_role || 'Unauthenticated'} - {event.status_code}
+              </Text>
+              <Text className="font-manrope-medium text-[10px] text-textMuted mt-0.5">
+                {formatTime(event.created_at)}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 };
 
