@@ -169,7 +169,7 @@ export const SuperAdminEditOrganisationScreen: React.FC<Props> = ({ navigation, 
       >
         <View className="flex-row items-center mb-5" style={{ gap: 12 }}>
           <BackButton
-            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('SuperAdminHome'))}
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('SuperAdminTabs'))}
             accessibilityLabel="Back to platform console"
           />
           <View className="flex-1">

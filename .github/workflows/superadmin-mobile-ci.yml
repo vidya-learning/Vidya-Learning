@@ -1,0 +1,50 @@
+name: Superadmin Mobile CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: superadmin-mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  superadmin-mobile:
+    name: superadmin-mobile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: superadmin-mobile/package-lock.json
+
+      - name: Install dependencies
+        working-directory: superadmin-mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependency audit
+        working-directory: superadmin-mobile
+        run: npm audit --audit-level=high
+
+      - name: Lint
+        working-directory: superadmin-mobile
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: superadmin-mobile
+        run: npm run typecheck
+
+      - name: Test
+        working-directory: superadmin-mobile
+        run: npm test

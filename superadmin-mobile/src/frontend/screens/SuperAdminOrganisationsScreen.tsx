@@ -3,16 +3,12 @@ import { RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } f
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Colors from '../constants/colors';
-import { BackButton } from '../components/BackButton';
 import { getSuperAdminErrorMessage, superAdminOrgsApi } from '../../backend/api/superAdminClient';
 import type { Organisation } from '../../backend/types/organisation';
-import type { RootStackParamList } from '../navigation/types';
+import type { SuperAdminTabScreenProps } from '../navigation/types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'SuperAdminOrganisations'>;
-
-export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) => {
+export const SuperAdminOrganisationsScreen: React.FC<SuperAdminTabScreenProps> = ({ rootNavigation }) => {
   const insets = useSafeAreaInsets();
   const [organisations, setOrganisations] = useState<Organisation[]>([]);
   const [query, setQuery] = useState('');
@@ -67,17 +63,19 @@ export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) =
     <View className="flex-1 bg-white">
       <ScrollView
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={Colors.primary} />}
-        contentContainerStyle={{ paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 28), paddingHorizontal: 20 }}
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: Math.max(insets.bottom, 20) + 16, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="flex-row items-center mb-5" style={{ gap: 12 }}>
-          <BackButton onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('SuperAdminHome'))} accessibilityLabel="Back" />
-          <View className="flex-1">
-            <Text className="font-manrope-extrabold text-xl text-textPrimary">Organisations</Text>
-            <Text className="font-manrope-medium text-xs text-textSecondary mt-0.5">Search and manage schools on the platform.</Text>
-          </View>
-        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => rootNavigation.navigate('SuperAdminCreateOrganisation')}
+          activeOpacity={0.85}
+          className="h-11 rounded-xl bg-primary flex-row items-center justify-center mb-4"
+        >
+          <MaterialIcons name="add-business" size={18} color="#FFFFFF" />
+          <Text className="font-manrope-bold text-xs text-white ml-2">Create Organisation</Text>
+        </TouchableOpacity>
 
         <View className="flex-row items-center border border-border rounded-xl px-3 h-11 bg-surfaceSoft mb-4">
           <MaterialIcons name="search" size={18} color={Colors.textMuted} />
@@ -117,7 +115,7 @@ export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) =
             <MaterialIcons name="domain-disabled" size={28} color={Colors.textMuted} />
             <Text className="font-manrope-semibold text-sm text-textPrimary mt-2">{organisations.length === 0 ? 'No organisations yet' : 'No matching organisations'}</Text>
             <Text className="font-manrope-medium text-[11px] text-textSecondary mt-1 text-center">
-              {organisations.length === 0 ? 'Create a school from the home screen to get started.' : 'Try a different search term.'}
+              {organisations.length === 0 ? 'Organisations created by the Super Admin will appear here.' : 'Try a different search term.'}
             </Text>
           </View>
         ) : (
@@ -130,7 +128,7 @@ export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) =
                     <View className="flex-1 pr-2">
                       <Text className="font-manrope-bold text-sm text-textPrimary" numberOfLines={1}>{org.schoolName}</Text>
                       <Text className="font-manrope-medium text-[11px] text-textSecondary mt-0.5" numberOfLines={1}>
-                        {org.principalName || 'Principal not set'} ? {org.board || 'Board not set'}
+                        Principal: {org.principalName || 'Not set'}  |  Board: {org.board || 'Not set'}
                       </Text>
                     </View>
                     <View className="items-end">
@@ -144,13 +142,17 @@ export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) =
                       </View>
                     </View>
                   </View>
-                  <Text className="font-manrope-medium text-[11px] text-textMuted mt-1">{org.district}{org.state ? `, ${org.state}` : ''} ? Code: {org.schoolCode}</Text>
-                  <Text className="font-manrope-medium text-[11px] text-textMuted mt-0.5">Domain: {org.orgDomain || '? (legacy)'} ? Login: {org.orgDomain ? `principal@${org.orgDomain}` : '?'}</Text>
+                  <Text className="font-manrope-medium text-[11px] text-textMuted mt-1">
+                    {org.district}{org.state ? `, ${org.state}` : ''}  |  Code: {org.schoolCode}
+                  </Text>
+                  <Text className="font-manrope-medium text-[11px] text-textMuted mt-0.5">
+                    Domain: {org.orgDomain || 'Not set (legacy)'}  |  Login: {org.orgDomain ? `principal@${org.orgDomain}` : 'Not available'}
+                  </Text>
 
                   <View className="flex-row mt-3" style={{ gap: 8 }}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      onPress={() => navigation.navigate('SuperAdminEditOrganisation', { organisationId: org.id })}
+                      onPress={() => rootNavigation.navigate('SuperAdminEditOrganisation', { organisationId: org.id })}
                       className="flex-1 h-9 rounded-lg border border-primary/30 bg-palePeach/40 items-center justify-center flex-row"
                       activeOpacity={0.85}
                       disabled={busy}
@@ -167,7 +169,7 @@ export const SuperAdminOrganisationsScreen: React.FC<Props> = ({ navigation }) =
                     >
                       <MaterialIcons name={org.isActive ? 'block' : 'check-circle'} size={15} color={org.isActive ? '#B91C1C' : '#15803D'} />
                       <Text className={`font-manrope-bold text-[11px] ml-1.5 ${org.isActive ? 'text-red-700' : 'text-green-700'}`}>
-                        {busy ? 'Please wait?' : org.isActive ? 'Deactivate' : 'Activate'}
+                        {busy ? 'Please wait…' : org.isActive ? 'Deactivate' : 'Activate'}
                       </Text>
                     </TouchableOpacity>
                   </View>

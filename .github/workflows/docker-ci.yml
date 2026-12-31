@@ -39,7 +39,7 @@ jobs:
         run: docker compose run --rm seed
 
       - name: Start APIs
-        run: docker compose up -d student-api admin-api
+        run: docker compose up -d student-api admin-api superadmin-api
 
       - name: Verify API health and database health
         run: |
@@ -48,7 +48,9 @@ jobs:
             http://localhost:4000/health \
             http://localhost:4000/health/db \
             http://localhost:4100/health \
-            http://localhost:4100/health/db
+            http://localhost:4100/health/db \
+            http://localhost:4101/health \
+            http://localhost:4101/health/db
           do
             for attempt in {1..30}; do
               if curl --fail --silent --show-error "$url" >/dev/null; then
@@ -56,7 +58,7 @@ jobs:
               fi
               if [ "$attempt" -eq 30 ]; then
                 echo "Health check failed: $url"
-                docker compose logs --no-color student-api admin-api
+                docker compose logs --no-color student-api admin-api superadmin-api
                 exit 1
               fi
               sleep 2
@@ -64,19 +66,19 @@ jobs:
           done
 
       - name: Start frontend containers
-        run: docker compose up -d student-web student-mobile admin-mobile
+        run: docker compose up -d student-web student-mobile admin-mobile superadmin-mobile
 
       - name: Verify frontend roots
         run: |
           set -euo pipefail
-          for url in http://localhost:5174 http://localhost:8081 http://localhost:8083; do
+          for url in http://localhost:5174 http://localhost:8081 http://localhost:8083 http://localhost:8084; do
             for attempt in {1..30}; do
               if curl --fail --silent --show-error "$url" >/dev/null; then
                 break
               fi
               if [ "$attempt" -eq 30 ]; then
                 echo "Frontend check failed: $url"
-                docker compose logs --no-color student-web student-mobile admin-mobile
+                docker compose logs --no-color student-web student-mobile admin-mobile superadmin-mobile
                 exit 1
               fi
               sleep 2
